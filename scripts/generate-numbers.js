@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // How JavaScript writes numbers, as the reference for every Kotlin target. Run from the root of the repository:
-//   osascript -l JavaScript scripts/generate-numbers.js > core/src/test/resources/numbers.tsv
+//   osascript -l JavaScript scripts/generate-numbers.js > core/src/testData/numbers.tsv
 // One number a line: its bits in hexadecimal, String(value), and its magnitude with at most three decimals.
 
 let seed = 0x2545f491;

@@ -5,7 +5,7 @@
 // Runs cases.js against a real i18next, inside JavaScriptCore (no Node needed), and writes the answers as the JSON
 // file the conformance tests read. Taken from i18next-swift.
 //
-//   swift scripts/conformance/generate.swift <i18next.js> core/src/test/resources/conformance/core.json
+//   swift scripts/conformance/generate.swift <i18next.js> core/src/testData/conformance/core.json
 //
 // The fixtures were recorded with i18next 27.2.2: https://cdn.jsdelivr.net/npm/i18next@27.2.2/dist/umd/i18next.js
 // Recorded in UTC, whatever the zone of the machine that runs it. macOS only (JavaScriptCore).

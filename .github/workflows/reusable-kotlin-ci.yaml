@@ -130,8 +130,9 @@ on:
       tests-matrix:
         description: >-
           JSON array of the Step 4 legs. Each entry takes `platform` (the
-          runner label) and `name`, and optionally `args` (extra Gradle
-          arguments), `java-version` (defaults to the java-version input) and
+          runner label) and `name`, and optionally `tasks` (defaults to the
+          test-tasks input), `args` (extra Gradle arguments), `java-version`
+          (defaults to the java-version input) and
           `timeout` (minutes, defaults to tests-timeout-minutes).
         default: '[{"platform":"ubuntu-latest","name":"Linux"}]'
         required: false
@@ -151,23 +152,21 @@ on:
       enable-consumer-check:
         description: >-
           Step 5 – Publish to a local repository and compile, against it, the
-          project in consumer-check-directory
+          projects of consumer-check-matrix
         default: false
         required: false
         type: boolean
-      consumer-check-name:
-        description: 'Job name of Step 5'
-        default: 'Consumer'
+      consumer-check-matrix:
+        description: >-
+          JSON array of the consumers. Each entry takes `name`, `platform` (the
+          runner label), `directory` (its Gradle project) and `tasks`
+          (space-separated Gradle tasks)
+        default: '[{"name":"Consumer","platform":"ubuntu-latest","directory":"consumer-check","tasks":"compileKotlin"}]'
         required: false
         type: string
       consumer-check-publish-task:
         description: 'Gradle task that publishes the repository the consumer resolves from'
         default: 'publishAllPublicationsToConsumerCheckRepository'
-        required: false
-        type: string
-      consumer-check-directory:
-        description: 'Gradle project of the consumer'
-        default: 'consumer-check'
         required: false
         type: string
       consumer-check-timeout-minutes:
@@ -211,6 +210,12 @@ on:
         default: 40
         required: false
         type: number
+
+      publish-platform:
+        description: 'Runner of Step 6. Publish Apple targets from macOS, where they are tested.'
+        default: 'ubuntu-latest'
+        required: false
+        type: string
 
       enable-publish:
         description: >-
@@ -463,6 +468,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: gradle-${{ runner.os }}-${{ runner.arch }}-build-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ runner.arch }}-build-
@@ -498,6 +504,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── STEP 4 ──────────────────────────────────────────────────
@@ -542,6 +549,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: gradle-${{ runner.os }}-${{ runner.arch }}-tests-${{ matrix.name }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ runner.arch }}-tests-${{ matrix.name }}-
@@ -550,7 +558,7 @@ jobs:
         # bash on every OS: the script below is not PowerShell.
         shell: bash
         env:
-          GRADLE_TASKS: ${{ inputs.test-tasks }}
+          GRADLE_TASKS: ${{ matrix.tasks || inputs.test-tasks }}
           TEST_ARGS: ${{ matrix.args }}
           GRADLE_DEBUG: ${{ inputs.debug && '--info --stacktrace' || '' }}
         run: |
@@ -587,20 +595,25 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── STEP 5 ──────────────────────────────────────────────────
   consumer-check:
-    name: "🧩 ${{ inputs.consumer-check-name }}"
+    name: "🧩 ${{ matrix.name }}"
     needs: [header-validation, format-check, build, tests]
     if: |
       !cancelled() &&
-      inputs.enable-consumer-check &&
+      inputs.enable-consumer-${{ matrix.directory }}-check &&
       (needs.header-validation.result == 'success' || needs.header-validation.result == 'skipped') &&
       (needs.format-check.result == 'success' || needs.format-check.result == 'skipped') &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
       (needs.tests.result == 'success' || needs.tests.result == 'skipped')
-    runs-on: ${{ inputs.checks-platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.consumer-check-matrix) }}
+    runs-on: ${{ matrix.platform }}
     timeout-minutes: ${{ inputs.consumer-check-timeout-minutes }}
     steps:
       - name: ☑️ Java Select
@@ -625,19 +638,23 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ runner.arch }}-consumer-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+            ~/.konan
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-consumer-${{ matrix.directory }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ runner.arch }}-consumer-
+            gradle-${{ runner.os }}-${{ runner.arch }}-consumer-${{ matrix.directory }}-
 
       - name: 📦 Publish to the local repository
         env:
           PUBLISH_TASK: ${{ inputs.consumer-check-publish-task }}
         run: ./gradlew "$PUBLISH_TASK"
 
-      - name: 🧩 Compile the consumer
+      - name: 🧩 Build the consumer
         env:
-          CONSUMER_DIRECTORY: ${{ inputs.consumer-check-directory }}
-        run: ./gradlew -p "$CONSUMER_DIRECTORY" compileKotlin
+          CONSUMER_DIRECTORY: ${{ matrix.directory }}
+          GRADLE_TASKS: ${{ matrix.tasks }}
+        run: |
+          read -r -a tasks <<< "$GRADLE_TASKS"
+          ./gradlew -p "$CONSUMER_DIRECTORY" "${tasks[@]}"
 
       - name: 📊 Gradle Cache Summary
         if: success()
@@ -662,6 +679,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── ANDROID ─────────────────────────────────────────────────
@@ -704,6 +722,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: gradle-${{ runner.os }}-${{ runner.arch }}-android-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ runner.arch }}-android-
@@ -748,6 +767,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.konan
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── STEP 6 ──────────────────────────────────────────────────
@@ -763,7 +783,7 @@ jobs:
       (needs.tests.result == 'success' || needs.tests.result == 'skipped') &&
       (needs.consumer-check.result == 'success' || needs.consumer-check.result == 'skipped') &&
       (needs.android-check.result == 'success' || needs.android-check.result == 'skipped')
-    runs-on: ${{ inputs.checks-platform }}
+    runs-on: ${{ inputs.publish-platform }}
     timeout-minutes: ${{ inputs.publish-timeout-minutes }}
     steps:
       - name: ☑️ Java Select
@@ -803,9 +823,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ runner.arch }}-consumer-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+            ~/.konan
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-publish-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ runner.arch }}-consumer-
+            gradle-${{ runner.os }}-${{ runner.arch }}-publish-
 
       - name: 🚀 Sign and upload
         env:
