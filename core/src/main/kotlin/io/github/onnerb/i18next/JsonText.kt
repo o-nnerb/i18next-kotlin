@@ -8,11 +8,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.math.BigDecimal
 import kotlin.math.abs
 
-private const val LARGEST_PLAIN = 1e21
-private const val SMALLEST_PLAIN = 1e-6
 private const val LARGEST_EXACT_LONG = 9.007199254740992e15
 
 /**
@@ -27,23 +24,6 @@ internal fun JsonElement.interpolationString(): String =
         this is JsonPrimitive && !isString -> content.toDoubleOrNull()?.let(::javaScriptNumber) ?: content
         else -> (this as JsonPrimitive).content
     }
-
-/** `Number.prototype.toString`: plain digits from 1e-6 up to 1e21, exponent form outside that range. */
-private fun javaScriptNumber(value: Double): String {
-    if (value.isNaN()) return "NaN"
-    if (value.isInfinite()) return if (value < 0) "-Infinity" else "Infinity"
-    if (value == 0.0) return "0"
-
-    val magnitude = abs(value)
-    if (magnitude >= SMALLEST_PLAIN && magnitude < LARGEST_PLAIN) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
-    }
-    // `1.5E-7` or `1.0E21`.
-    val text = value.toString()
-    val mantissa = text.substringBefore('E').removeSuffix(".0")
-    val exponent = text.substringAfter('E').toInt()
-    return mantissa + "e" + (if (exponent < 0) "-" else "+") + abs(exponent)
-}
 
 /** A number as JSON holds it: a whole one without a fraction. */
 internal fun jsonNumber(value: Number): JsonPrimitive {

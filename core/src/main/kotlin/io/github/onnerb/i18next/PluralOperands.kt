@@ -3,8 +3,6 @@
 
 package io.github.onnerb.i18next
 
-import java.math.BigDecimal
-import java.math.RoundingMode
 import kotlin.math.abs
 
 private const val SHOWN_DECIMALS = 3
@@ -45,16 +43,11 @@ internal class PluralOperands private constructor(
          */
         fun of(value: Double): PluralOperands {
             if (!value.isFinite()) return PluralOperands(Double.POSITIVE_INFINITY, "0", "")
-            val shown =
-                BigDecimal
-                    .valueOf(abs(value))
-                    .setScale(SHOWN_DECIMALS, RoundingMode.HALF_UP)
-                    .stripTrailingZeros()
-                    .toPlainString()
+            val shown = DecimalDigits.of(abs(value)).rounded(SHOWN_DECIMALS)
             return PluralOperands(
-                shown.toDouble(),
-                shown.substringBefore('.').takeLast(INTEGER_DIGITS),
-                shown.substringAfter('.', ""),
+                shown.plain().toDouble(),
+                shown.integerPart.takeLast(INTEGER_DIGITS),
+                shown.fractionPart,
             )
         }
 

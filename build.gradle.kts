@@ -16,7 +16,7 @@ allprojects {
     version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 }
 
-// The library is built with the latest Kotlin and stays consumable from Kotlin 2.2.21, on Java 11 bytecode.
+// The library stays consumable from Kotlin 2.2.21, on Java 11 bytecode.
 // It also has to run on Android 8 (API 26), so avoid JDK APIs that are missing there.
 subprojects {
     val kotlinConsumer =
@@ -32,8 +32,8 @@ subprojects {
                 languageVersion = KotlinVersion.KOTLIN_2_2
                 apiVersion = KotlinVersion.KOTLIN_2_2
                 jvmTarget = JvmTarget.JVM_11
-                // Rejects JDK APIs newer than Java 11. Also silences the deprecation warning of 2.2.
-                freeCompilerArgs.addAll("-Xjdk-release=11", "-Xsuppress-version-warnings")
+                // Rejects JDK APIs newer than Java 11.
+                freeCompilerArgs.add("-Xjdk-release=11")
             }
         }
         tasks.withType<JavaCompile>().configureEach {
