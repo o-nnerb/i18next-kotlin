@@ -25,6 +25,7 @@ public class I18next(
 ) {
     internal val options: I18nextOptions = I18nextOptions().apply(configure)
 
+    /** Language code handling, configured as this instance. */
     public val languageUtils: LanguageUtils =
         LanguageUtils(
             fallbackLng = options.fallbackLng,
@@ -35,6 +36,7 @@ public class I18next(
             nonExplicitSupportedLngs = options.nonExplicitSupportedLngs,
         )
 
+    /** The resources of this instance. */
     public val store: ResourceStore = ResourceStore(options.resources, options.keySeparator, true)
 
     /** The active language. */
@@ -81,6 +83,7 @@ public class I18next(
         options: TranslationOptions = TranslationOptions(),
     ): TranslationDetails = translator.details(listOf(key), options, CallState(language))
 
+    /** Whether [key] resolves to a translation. */
     public fun exists(
         key: String,
         options: TranslationOptions = TranslationOptions(),
@@ -135,11 +138,13 @@ public class FixedT internal constructor(
     private val ns: List<String>?,
     private val keyPrefix: String?,
 ) {
+    /** The text of [key], with what this function is bound to. */
     public operator fun invoke(
         key: String,
         options: TranslationOptions = TranslationOptions(),
     ): String = invoke(listOf(key), options)
 
+    /** The text of the first of [keys] that resolves, with what this function is bound to. */
     public operator fun invoke(
         keys: List<String>,
         options: TranslationOptions = TranslationOptions(),

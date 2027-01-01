@@ -11,7 +11,9 @@ public sealed class SeparatorSetting {
     /** `false`: keys aren't split. */
     public data object Disabled : SeparatorSetting()
 
+    /** Splits keys on [value]. */
     public data class Custom(
+        /** The separator. */
         val value: String,
     ) : SeparatorSetting()
 
@@ -36,6 +38,15 @@ public sealed class SeparatorSetting {
  * @property keyPrefix prefixes the key in a function from [I18next.getFixedT], replacing the one it was created with;
  * `""` switches it off. `I18next.t` itself ignores it, as in i18next.
  * @property missingKeyNoValueFallbackToKey true turns the instance's setting on for this call.
+ * @property ordinal uses the ordinal plural categories for [count].
+ * @property context selects the variant of the key for a context.
+ * @property variables the values of the variables in the text.
+ * @property escapeValue overrides whether the values are HTML-escaped.
+ * @property skipInterpolation returns the text without replacing variables or nested keys.
+ * @property keySeparator replaces the key separator of the instance.
+ * @property nsSeparator replaces the namespace separator of the instance.
+ * @property ignoreJSONStructure overrides whether a key may be found as a flat entry of the resource.
+ * @property missingInterpolationHandler replaces the handler of the instance for missing variables.
  */
 public data class TranslationOptions(
     val lng: String? = null,
@@ -73,7 +84,15 @@ public data class TranslationOptions(
     }
 }
 
-/** What [I18next.details] reports about a lookup (i18next's `returnDetails`). */
+/**
+ * What [I18next.details] reports about a lookup (i18next's `returnDetails`).
+ *
+ * @property result the translation.
+ * @property usedKey the key that resolved, without its namespace.
+ * @property exactUsedKey the resource key that was read, with its context and plural suffixes.
+ * @property usedLng the language the text was found in.
+ * @property usedNS the namespace the text was found in.
+ */
 public data class TranslationDetails(
     val result: JsonElement,
     val usedKey: String,

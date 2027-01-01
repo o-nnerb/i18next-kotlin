@@ -5,8 +5,13 @@ package io.github.onnerb.i18next
 
 /** Settings of an [I18next] instance, as i18next's `init` options. */
 public class I18nextOptions {
+    /** The active language. */
     public var lng: String? = null
+
+    /** The languages tried when a translation is missing. */
     public var fallbackLng: FallbackLanguages = FallbackLanguages.None
+
+    /** Which variants of the active language are resolved and loaded. */
     public var load: LoadStrategy = LoadStrategy.ALL
 
     /** `pt-br` stays `pt-br` instead of `pt-BR`. */
@@ -21,9 +26,16 @@ public class I18nextOptions {
     /** With [supportedLngs], accept `de-AT` when `de` is supported. */
     public var nonExplicitSupportedLngs: Boolean = false
 
+    /** The namespaces searched when a call names none. */
     public var defaultNS: List<String> = listOf("translation")
+
+    /** The namespaces of the instance. */
     public var ns: List<String>? = null
+
+    /** The namespaces searched when a key is missing in the others. */
     public var fallbackNS: List<String> = emptyList()
+
+    /** The translations, by language and namespace. */
     public var resources: Resources = emptyMap()
 
     /** Null switches the separator off (`keySeparator: false`). */
@@ -33,6 +45,7 @@ public class I18nextOptions {
             isKeySeparatorSet = true
         }
 
+    /** Separates the namespace from the key. Null switches it off. */
     public var nsSeparator: String? = ":"
         set(value) {
             field = value
@@ -42,7 +55,10 @@ public class I18nextOptions {
     internal var isKeySeparatorSet: Boolean = false
     internal var isNsSeparatorSet: Boolean = false
 
+    /** Goes between a key and its context. */
     public var contextSeparator: String = "_"
+
+    /** Goes between a key and its plural suffix. */
     public var pluralSeparator: String = "_"
 
     /** When false, as in i18next, an empty text counts as missing. */
@@ -81,8 +97,10 @@ public class I18nextOptions {
     /** Post-processors applied, in order, to every translation. */
     public var postProcess: List<String> = emptyList()
 
+    /** How variables and nested keys are written and replaced. */
     public var interpolation: InterpolationOptions = InterpolationOptions()
 
+    /** Changes [interpolation]. */
     public fun interpolation(configure: InterpolationOptions.() -> Unit) {
         interpolation.configure()
     }
