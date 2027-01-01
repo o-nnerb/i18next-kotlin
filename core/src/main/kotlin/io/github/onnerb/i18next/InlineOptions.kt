@@ -53,6 +53,7 @@ internal fun inlineOptions(values: Array<out Pair<String, Any?>>): TranslationOp
     return options.copy(variables = variables)
 }
 
+// Numbers are written as JavaScript does, which would round a long identifier: as text, it keeps its digits.
 private fun longAsJson(value: Long): JsonPrimitive =
     if (value in -LARGEST_SAFE_INTEGER..LARGEST_SAFE_INTEGER) JsonPrimitive(value) else JsonPrimitive("$value")
 
@@ -64,7 +65,6 @@ private fun Any?.asJson(): JsonElement =
         is String -> JsonPrimitive(this)
         is Boolean -> JsonPrimitive(this)
         is Byte, is Short, is Int -> JsonPrimitive(this as Number)
-        // Numbers are written as JavaScript does, which would round a long identifier: as text, it keeps its digits.
         is Long -> longAsJson(this)
         is Number -> jsonNumber(this)
         is Map<*, *> -> JsonObject(entries.associate { it.key.toString() to it.value.asJson() })
