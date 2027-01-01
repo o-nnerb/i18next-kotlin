@@ -63,10 +63,22 @@ Formatters and ICU come later. Kotlin Multiplatform is not a goal of this versio
 
 Requires JDK 21.
 
+## Checking on Android
+
+`android-check` runs the library on a device: an app shrunk by R8 that uses the published artifacts, and every i18next
+scenario on Android's runtime. CI runs it on API 26 and 36. To run it here, with the Android SDK and an emulator:
+
+```sh
+./gradlew publishAllPublicationsToConsumerCheckRepository
+./gradlew -p android-check assembleAndroidTest :app:assembleRelease
+android-check/run.sh emulator-5554
+```
+
 ## Compatibility
 
 - Consumable from Kotlin 2.2.21 or newer.
 - Java 11 bytecode. Android 8 (API 26) is the oldest Android target.
+- `compileSdk` 36 or newer.
 
 Dependencies have to be releases that Kotlin 2.2.21 can read. CI builds `consumer-check` with that version.
 To run it locally:

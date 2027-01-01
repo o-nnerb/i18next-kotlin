@@ -177,6 +177,41 @@ on:
         type: number
 
       # ── Step 6: Publish ─────────────────────────────────────
+      # ── Android ─────────────────────────────────────────────
+      enable-android-check:
+        description: >-
+          Android – Publish the modules to a local repository, build the Gradle
+          project in android-check-directory and run it on an emulator, once for
+          each API level
+        default: false
+        required: false
+        type: boolean
+      android-api-levels:
+        description: 'JSON array of the API levels of the emulators'
+        default: '[36]'
+        required: false
+        type: string
+      android-check-directory:
+        description: 'Gradle project of the Android check'
+        default: 'android-check'
+        required: false
+        type: string
+      android-check-build-tasks:
+        description: 'Space-separated Gradle tasks that build what the script installs'
+        default: 'assembleAndroidTest :app:assembleRelease'
+        required: false
+        type: string
+      android-check-script:
+        description: 'Command that installs and runs the tests on the running emulator'
+        default: 'android-check/run.sh emulator-5554'
+        required: false
+        type: string
+      android-check-timeout-minutes:
+        description: 'Timeout (minutes) for each Android check'
+        default: 40
+        required: false
+        type: number
+
       enable-publish:
         description: >-
           Step 6 – Sign and upload to Maven Central. The version is the ref
@@ -231,7 +266,7 @@ concurrency:
 #  tests (matrix)
 #       │
 #       ▼
-#  consumer-check
+#  consumer-check   android-check (one per API level)
 #       │
 #       ▼
 #    publish
@@ -629,10 +664,96 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
+  # ── ANDROID ─────────────────────────────────────────────────
+  android-check:
+    name: "📱 Android API ${{ matrix.api-level }}"
+    needs: [header-validation, format-check, build, tests]
+    if: |
+      !cancelled() &&
+      inputs.enable-android-check &&
+      (needs.header-validation.result == 'success' || needs.header-validation.result == 'skipped') &&
+      (needs.format-check.result == 'success' || needs.format-check.result == 'skipped') &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: ${{ fromJSON(inputs.android-api-levels) }}
+    runs-on: ${{ inputs.checks-platform }}
+    timeout-minutes: ${{ inputs.android-check-timeout-minutes }}
+    steps:
+      - name: ☑️ Java Select
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: ⬇️ Get Sources
+        uses: actions/checkout@v7.0.1
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          # The steps below cache Gradle User Home, with one key for each job.
+          cache-disabled: true
+
+      - name: 📦 Restore Gradle Cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-android-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-android-
+
+      - name: 📦 Publish to the local repository
+        env:
+          PUBLISH_TASK: ${{ inputs.consumer-check-publish-task }}
+        run: ./gradlew "$PUBLISH_TASK"
+
+      - name: 🛠️ Build the Android check
+        env:
+          CHECK_DIRECTORY: ${{ inputs.android-check-directory }}
+          GRADLE_TASKS: ${{ inputs.android-check-build-tasks }}
+        run: |
+          read -r -a tasks <<< "$GRADLE_TASKS"
+          ./gradlew -p "$CHECK_DIRECTORY" "${tasks[@]}"
+
+      # The emulator is unusably slow without hardware acceleration.
+      - name: ⚙️ Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: 📱 Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: ${{ inputs.android-check-script }}
+
+      # Only the default branch writes the cache, as the other jobs do.
+      - name: 💾 Save Gradle Cache
+        if: >-
+          success() &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
   # ── STEP 6 ──────────────────────────────────────────────────
   publish:
     name: "🚀 Maven Central"
-    needs: [header-validation, format-check, build, tests, consumer-check]
+    needs: [header-validation, format-check, build, tests, consumer-check, android-check]
     if: |
       !cancelled() &&
       inputs.enable-publish &&
@@ -640,7 +761,8 @@ jobs:
       (needs.format-check.result == 'success' || needs.format-check.result == 'skipped') &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
       (needs.tests.result == 'success' || needs.tests.result == 'skipped') &&
-      (needs.consumer-check.result == 'success' || needs.consumer-check.result == 'skipped')
+      (needs.consumer-check.result == 'success' || needs.consumer-check.result == 'skipped') &&
+      (needs.android-check.result == 'success' || needs.android-check.result == 'skipped')
     runs-on: ${{ inputs.checks-platform }}
     timeout-minutes: ${{ inputs.publish-timeout-minutes }}
     steps:

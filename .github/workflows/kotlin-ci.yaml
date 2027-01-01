@@ -11,6 +11,7 @@ on:
       - 'core/**'
       - 'http/**'
       - 'consumer-check/**'
+      - 'android-check/**'
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
@@ -67,6 +68,10 @@ jobs:
       # Step 5 – A project on the oldest supported Kotlin, against the modules
       enable-consumer-check: true
       consumer-check-name: 'Kotlin 2.2.21 consumer'
+
+      # The published modules and every i18next scenario on Android: the oldest supported one and the latest.
+      enable-android-check: true
+      android-api-levels: '[26, 36]'
 
       # Step 6 – Maven Central, only on version tags
       enable-publish: ${{ github.ref_type == 'tag' }}
