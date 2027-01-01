@@ -10,8 +10,12 @@ dokka = "2.3.1"
 serialization = "1.9.0"
 # Built with Kotlin 2.2, as serialization.
 coroutines = "1.11.0"
+# 5.5 is built with Kotlin 2.1; check this when updating, as above.
+okhttp = "5.5.1"
 
 [libraries]
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
