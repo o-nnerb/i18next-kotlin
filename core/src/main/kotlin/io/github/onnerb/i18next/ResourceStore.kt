@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Bundles by language and then by namespace. */
 public typealias Resources = Map<String, Map<String, JsonElement>>
@@ -29,6 +31,24 @@ public class ResourceStore(
     // Replaced as a whole on every change, so that readers need no lock.
     @Volatile
     private var storage: Resources = data.mapValues { it.value.toMap() }
+
+    // The instances using this store, told about every change. Held weakly: one that goes away leaves nothing behind.
+    private val hubs = CopyOnWriteArrayList<WeakReference<EventHub>>()
+
+    /** Reports this store's changes to [hub], for as long as it lives. */
+    internal fun share(hub: EventHub) {
+        hubs.removeIf { it.get() == null }
+        hubs.add(WeakReference(hub))
+    }
+
+    /** Replaces everything the store holds, without reporting it. */
+    internal fun replaceAll(resources: Resources) {
+        synchronized(lock) { storage = resources.mapValues { it.value.toMap() } }
+    }
+
+    private fun changed(event: I18nextEvent) {
+        for (hub in hubs) hub.get()?.emit(event)
+    }
 
     /** Everything the store holds (i18next's `toJSON`). */
     public val data: Resources
@@ -157,9 +177,10 @@ public class ResourceStore(
         ns: String,
     ) {
         synchronized(lock) {
-            val bundles = storage[lng] ?: return
-            storage = storage + (lng to (bundles - ns))
+            val bundles = storage[lng]
+            if (bundles != null) storage = storage + (lng to (bundles - ns))
         }
+        changed(I18nextEvent.Removed(lng, ns))
     }
 
     private fun update(
@@ -171,6 +192,7 @@ public class ResourceStore(
             val bundles = storage[lng].orEmpty()
             storage = storage + (lng to (bundles + (ns to change(bundles[ns]))))
         }
+        changed(I18nextEvent.Added(lng, ns))
     }
 
     private fun split(

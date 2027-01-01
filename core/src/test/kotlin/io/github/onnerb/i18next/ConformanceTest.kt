@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -31,7 +30,6 @@ class ConformanceTest {
             .parse(text)
             .jsonArray
             .map { Scenario(it.jsonObject) }
-            .filter { it.kind in COUNTS }
     }
 
     /** Cases where this port deliberately answers differently. One that starts matching fails the run. */
@@ -41,10 +39,14 @@ class ConformanceTest {
                 "JavaScriptCore's ICU rejects the tag and i18next keeps it; the CLDR registers `sgn-BE-FR` as `sfb`",
             "translate/arrayOfKeys#11" to
                 "i18next returns undefined for an empty array of keys; here `t` always returns a text",
+            "session/clone/after-original-changed-language#0" to
+                "i18next starts a clone in the `lng` the original was configured with; here in the language it is in",
+            "session/clone/language-options-follow-the-clone#0" to
+                "i18next gives a clone the original's language settings; here the clone's options apply",
         )
 
     @Test
-    fun `every scenario of the ported kinds is there`() {
+    fun `every scenario is there`() {
         assertEquals(COUNTS, scenarios.groupingBy { it.kind }.eachCount())
     }
 
@@ -82,10 +84,24 @@ class ConformanceTest {
                 JsonArray(utils.hierarchy(scenario.key.text, fallback).map(::JsonPrimitive))
             }
 
-            // The instance, which picks the language when none is given, isn't ported yet: these cases only set `lng`.
             "dir" -> {
-                val code = (scenario.key as JsonPrimitive).contentOrNull ?: scenario.init["lng"]?.text
-                JsonPrimitive(utils.direction(code).name.lowercase())
+                InstanceCases.dir(scenario)
+            }
+
+            "resolvedLanguage" -> {
+                InstanceCases.resolvedLanguage(scenario)
+            }
+
+            "hasLoadedNamespace" -> {
+                InstanceCases.hasLoadedNamespace(scenario)
+            }
+
+            "missing" -> {
+                InstanceCases.missing(scenario)
+            }
+
+            "session" -> {
+                InstanceCases.session(scenario)
             }
 
             "pluralSuffix" -> {
@@ -203,6 +219,10 @@ class ConformanceTest {
                 "t" to 651,
                 "exists" to 19,
                 "fixedT" to 24,
+                "missing" to 45,
+                "resolvedLanguage" to 12,
+                "hasLoadedNamespace" to 8,
+                "session" to 30,
             )
     }
 }

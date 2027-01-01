@@ -4,8 +4,7 @@ A Kotlin/JVM port of [i18next](https://github.com/i18next/i18next), and the sibl
 [i18next-swift](https://github.com/o-nnerb/i18next-swift).
 
 > [!NOTE]
-> Work in progress and not published yet. Translating from resources held in memory works; changing language, events
-> and loading from a backend are still to come.
+> Work in progress and not published yet. The core behaves as i18next; the HTTP backend is still to come.
 
 ## Usage
 
@@ -19,6 +18,22 @@ val i18n =
 
 i18n.t("item", TranslationOptions(count = 3)) // "3 itens"
 ```
+
+With a `Backend`, bundles are loaded as they are needed. Loading and changing language are `suspend` functions, `t`
+is not:
+
+```kotlin
+val i18n =
+    I18next {
+        lng = "pt-BR"
+        fallbackLng = FallbackLanguages.of("pt")
+        backend = FileSystemBackend(File("locales"))
+    }
+i18n.initialize()
+i18n.changeLanguage("es-AR")
+```
+
+`i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
 
 ## Scope of the first version
 

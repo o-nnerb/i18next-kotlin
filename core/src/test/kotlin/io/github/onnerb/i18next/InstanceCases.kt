@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -70,10 +71,181 @@ internal object InstanceCases {
         return JsonPrimitive(translate(keys, call))
     }
 
-    private fun instance(init: JsonObject): I18next {
+    fun dir(scenario: Scenario): JsonElement {
+        val code = (scenario.key as JsonPrimitive).contentOrNull
+        return JsonPrimitive(instance(scenario.init).dir(code).name.lowercase())
+    }
+
+    fun resolvedLanguage(scenario: Scenario): JsonElement {
+        val i18n = instance(scenario.init)
+        scenario.options["changeTo"]?.let { i18n.setLanguage(it.stringValue) }
+        return JsonPrimitive(i18n.resolvedLanguage)
+    }
+
+    fun hasLoadedNamespace(scenario: Scenario): JsonElement {
+        val lng = scenario.options["lng"]?.stringValue
+        return JsonPrimitive(instance(scenario.init).hasLoadedNamespace(scenario.key.text, lng))
+    }
+
+    /** Runs `t` and records every key the `missingKeyHandler` receives. */
+    fun missing(scenario: Scenario): JsonElement {
+        val calls = mutableListOf<JsonElement>()
+        val i18n =
+            instance(scenario.init) {
+                missingKeyHandler = { missing ->
+                    calls.add(
+                        JsonObject(
+                            mapOf(
+                                "languages" to JsonArray(missing.languages.map(::JsonPrimitive)),
+                                "namespace" to JsonPrimitive(missing.namespace),
+                                "key" to JsonPrimitive(missing.key),
+                                "fallbackValue" to JsonPrimitive(missing.fallbackValue),
+                                "isUpdate" to JsonPrimitive(missing.isUpdate),
+                            ),
+                        ),
+                    )
+                }
+            }
+        val keys = if (scenario.key is JsonArray) scenario.key.texts else listOf(scenario.key.text)
+        val (options, state) = options(scenario.options, CallState(i18n.language))
+        val result = i18n.translator.translate(keys, options, state).value
+        return JsonObject(mapOf("result" to result, "calls" to JsonArray(calls)))
+    }
+
+    /** Runs the steps of a `session` scenario (see harness.js) and answers with one entry per step. */
+    fun session(scenario: Scenario): JsonElement {
+        val instances = mutableMapOf("i18n" to instance(scenario.init))
+        val steps = scenario.options.getValue("steps").jsonArray
+        return JsonArray(steps.map { run(instances, it.jsonArray) })
+    }
+
+    private fun run(
+        instances: MutableMap<String, I18next>,
+        step: JsonArray,
+    ): JsonElement {
+        val target = instances.getValue(step[0].text)
+        val arguments = (step.getOrNull(2) as? JsonArray).orEmpty()
+
+        fun argument(index: Int): JsonElement = arguments.getOrNull(index) ?: JsonNull
+
+        fun text(index: Int): String = argument(index).text
+
+        fun call(): TranslationOptions =
+            (argument(1) as? JsonObject)?.let { options(it, CallState(target.language)).first } ?: TranslationOptions()
+
+        when (val method = step[1].text) {
+            "cloneInstance" -> {
+                val settings = (argument(0) as? JsonObject).orEmpty()
+                val fork = settings["forkResourceStore"] == JsonPrimitive(true)
+                instances[step[3].text] =
+                    target.cloneInstance(forkResourceStore = fork) {
+                        for ((name, value) in settings - "forkResourceStore") apply(name, value)
+                    }
+            }
+
+            "t" -> {
+                return JsonPrimitive(target.t(text(0), call()))
+            }
+
+            "exists" -> {
+                return JsonPrimitive(target.exists(text(0), call()))
+            }
+
+            "language" -> {
+                return JsonPrimitive(target.language)
+            }
+
+            "languages" -> {
+                return JsonArray(target.languages.map(::JsonPrimitive))
+            }
+
+            "resolvedLanguage" -> {
+                return JsonPrimitive(target.resolvedLanguage)
+            }
+
+            "changeLanguage" -> {
+                target.setLanguage(argument(0).stringValue)
+            }
+
+            "addResource" -> {
+                target.store.addResource(text(0), text(1), text(2), argument(3))
+            }
+
+            "addResources" -> {
+                target.store.addResources(text(0), text(1), argument(2).jsonObject)
+            }
+
+            "addResourceBundle" -> {
+                target.store.addResourceBundle(
+                    text(0),
+                    text(1),
+                    argument(2),
+                    deep = argument(3) == JsonPrimitive(true),
+                    overwrite = argument(4) == JsonPrimitive(true),
+                )
+            }
+
+            "removeResourceBundle" -> {
+                target.store.removeResourceBundle(text(0), text(1))
+            }
+
+            "getResource" -> {
+                return target.store.getResource(text(0), text(1), text(2)) ?: JsonNull
+            }
+
+            "getResourceBundle" -> {
+                return target.store.getResourceBundle(text(0), text(1)) ?: JsonNull
+            }
+
+            "hasResourceBundle" -> {
+                return JsonPrimitive(target.hasResourceBundle(text(0), text(1)))
+            }
+
+            "getDataByLanguage" -> {
+                return target.getDataByLanguage(text(0))?.let(::JsonObject) ?: JsonNull
+            }
+
+            "hasLanguageSomeTranslations" -> {
+                return JsonPrimitive(target.store.hasLanguageSomeTranslations(text(0)))
+            }
+
+            "toJSON" -> {
+                return JsonObject(target.store.data.mapValues { JsonObject(it.value) })
+            }
+
+            "hydrate" -> {
+                val resources =
+                    (argument(0) as? JsonObject)?.mapValues { it.value.jsonObject as Map<String, JsonElement> }
+                target.hydrate(resources, argument(1).stringValue)
+            }
+
+            "usePostProcessor" -> {
+                val name = text(0)
+                target.addPostProcessor(name, postProcessors[name] ?: lateProcessors.getValue(name))
+            }
+
+            else -> {
+                error("unsupported session method $method")
+            }
+        }
+        return JsonNull
+    }
+
+    /** The post-processors `harness.js` lets a session register after the instance exists. */
+    private val lateProcessors =
+        mapOf(
+            "angle" to PostProcessor { value, _ -> "<$value>" },
+            "question" to PostProcessor { value, _ -> "$value?" },
+        )
+
+    private fun instance(
+        init: JsonObject,
+        configure: I18nextOptions.() -> Unit = {},
+    ): I18next {
         val i18n =
             I18next {
                 for ((name, value) in init) apply(name, value)
+                configure()
             }
         for ((name, processor) in postProcessors) i18n.addPostProcessor(name, processor)
         return i18n
@@ -98,6 +270,11 @@ internal object InstanceCases {
             "returnEmptyString" -> returnEmptyString = value.flag
             "returnObjects" -> returnObjects = value.flag
             "returnNull" -> returnNull = value.flag
+            "saveMissing" -> saveMissing = value.flag
+            "saveMissingPlurals" -> saveMissingPlurals = value.flag
+            "updateMissing" -> updateMissing = value.flag
+            "missingKeyNoValueFallbackToKey" -> missingKeyNoValueFallbackToKey = value.flag
+            "saveMissingTo" -> saveMissingTo = SaveMissingTo.valueOf(value.text.uppercase())
             "appendNamespaceToMissingKey" -> appendNamespaceToMissingKey = value.flag
             "missingInterpolationHandler" -> missingInterpolationHandler = missingHandler(value.text)
             "returnedObjectHandler" -> returnedObjectHandler = objectHandler(value.text)
@@ -189,6 +366,10 @@ internal object InstanceCases {
 
                 "missingInterpolationHandler" -> {
                     options = options.copy(missingInterpolationHandler = missingHandler(value.text))
+                }
+
+                "missingKeyNoValueFallbackToKey" -> {
+                    options = options.copy(missingKeyNoValueFallbackToKey = value.flag)
                 }
 
                 "skipInterpolation" -> {
@@ -326,6 +507,9 @@ internal object InstanceCases {
 
     private fun strings(value: JsonElement): List<String> =
         if (value is JsonArray) value.jsonArray.map { it.text } else listOf(value.text)
+
+    private val JsonElement.stringValue: String?
+        get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private val JsonElement.flag: Boolean
         get() = jsonPrimitive.boolean

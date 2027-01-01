@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import io.github.onnerb.i18next.I18next
+import io.github.onnerb.i18next.InMemoryBackend
 import io.github.onnerb.i18next.LanguageUtils
 import io.github.onnerb.i18next.Library
 import io.github.onnerb.i18next.PluralResolver
@@ -21,3 +22,10 @@ fun lookUp(): Any? {
 fun pluralKey(count: Double): String = "item" + PluralResolver().suffix(count, "pt-BR")
 
 fun translate(): String = I18next { lng = "pt" }.t("bag:items", TranslationOptions(count = 3))
+
+suspend fun load(): String {
+    val i18n = I18next { backend = InMemoryBackend(emptyMap()) }
+    i18n.initialize()
+    i18n.changeLanguage("pt")
+    return i18n.t("hi")
+}
