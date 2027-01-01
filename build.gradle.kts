@@ -1,14 +1,17 @@
+import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.maven.publish) apply false
 }
 
 allprojects {
     group = "io.github.o-nnerb"
-    version = "0.1.0-SNAPSHOT"
+    // The release workflow passes the tag name.
+    version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 }
 
 // The library is built with the latest Kotlin and stays consumable from Kotlin 2.2.21, on Java 11 bytecode.
@@ -35,12 +38,42 @@ subprojects {
             options.release = 11
         }
 
-        // A repository inside build/, only for consumer-check to resolve the library as a user would.
-        apply(plugin = "maven-publish")
-        configure<PublishingExtension> {
-            publications.create<MavenPublication>("maven") {
-                from(components["java"])
+        apply(plugin = "com.vanniktech.maven.publish")
+        configure<MavenPublishBaseExtension> {
+            // Uploads only: the deployment is released by hand in the Central Portal.
+            publishToMavenCentral()
+            // Only the release workflow has the key; local builds and consumer-check publish unsigned.
+            if (providers.gradleProperty("signingInMemoryKey").isPresent) {
+                signAllPublications()
             }
+            coordinates(artifactId = "i18next-${project.name}")
+            pom {
+                name = "i18next-${project.name}"
+                description = "Kotlin/JVM port of i18next (${project.name} module)"
+                url = "https://github.com/o-nnerb/i18next-kotlin"
+                licenses {
+                    license {
+                        name = "MIT License"
+                        url = "https://opensource.org/licenses/MIT"
+                    }
+                }
+                developers {
+                    developer {
+                        id = "o-nnerb"
+                        name = "Brenno Giovanini de Moura"
+                        url = "https://github.com/o-nnerb"
+                    }
+                }
+                scm {
+                    url = "https://github.com/o-nnerb/i18next-kotlin"
+                    connection = "scm:git:https://github.com/o-nnerb/i18next-kotlin.git"
+                    developerConnection = "scm:git:ssh://git@github.com/o-nnerb/i18next-kotlin.git"
+                }
+            }
+        }
+
+        // A repository inside build/, only for consumer-check to resolve the library as a user would.
+        configure<PublishingExtension> {
             repositories.maven {
                 name = "consumerCheck"
                 url = uri(rootProject.layout.buildDirectory.dir("consumer-repo"))

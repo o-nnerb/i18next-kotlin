@@ -128,6 +128,61 @@ on:
         required: false
         type: number
 
+      # ── Step 5: Consumer check ──────────────────────────────
+      enable-consumer-check:
+        description: >-
+          Step 5 – Publish to a local repository and compile, against it, the
+          project in consumer-check-directory
+        default: false
+        required: false
+        type: boolean
+      consumer-check-name:
+        description: 'Job name of Step 5'
+        default: 'Consumer'
+        required: false
+        type: string
+      consumer-check-publish-task:
+        description: 'Gradle task that publishes the repository the consumer resolves from'
+        default: 'publishAllPublicationsToConsumerCheckRepository'
+        required: false
+        type: string
+      consumer-check-directory:
+        description: 'Gradle project of the consumer'
+        default: 'consumer-check'
+        required: false
+        type: string
+      consumer-check-timeout-minutes:
+        description: 'Timeout (minutes) for Step 5 – Consumer check'
+        default: 20
+        required: false
+        type: number
+
+      # ── Step 6: Publish ─────────────────────────────────────
+      enable-publish:
+        description: >-
+          Step 6 – Sign and upload to Maven Central. The version is the ref
+          name, so enable it only on version tags. The deployment is released
+          by hand in the Central Portal.
+        default: false
+        required: false
+        type: boolean
+      publish-timeout-minutes:
+        description: 'Timeout (minutes) for Step 6 – Publish'
+        default: 30
+        required: false
+        type: number
+
+    # Only Step 6 reads them.
+    secrets:
+      MAVEN_CENTRAL_USERNAME:
+        required: false
+      MAVEN_CENTRAL_PASSWORD:
+        required: false
+      SIGNING_KEY:
+        required: false
+      SIGNING_PASSWORD:
+        required: false
+
 # The jobs only read the repository: checkout, the cache and the artifact
 # actions use their own runtime token. A caller can narrow this further,
 # never widen it.
@@ -154,6 +209,12 @@ concurrency:
 #       │
 #       ▼
 #  tests (matrix)
+#       │
+#       ▼
+#  consumer-check
+#       │
+#       ▼
+#    publish
 # ═══════════════════════════════════════════════════════════════
 
 jobs:
@@ -362,3 +423,100 @@ jobs:
         with:
           name: test-reports-${{ matrix.name }}
           path: '**/build/reports/tests/'
+
+  # ── STEP 5 ──────────────────────────────────────────────────
+  consumer-check:
+    name: "🧩 ${{ inputs.consumer-check-name }}"
+    needs: [header-validation, format-check, build, tests]
+    if: |
+      !cancelled() &&
+      inputs.enable-consumer-check &&
+      (needs.header-validation.result == 'success' || needs.header-validation.result == 'skipped') &&
+      (needs.format-check.result == 'success' || needs.format-check.result == 'skipped') &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    runs-on: ${{ inputs.checks-platform }}
+    timeout-minutes: ${{ inputs.consumer-check-timeout-minutes }}
+    steps:
+      - name: ☑️ Java Select
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: ⬇️ Get Sources
+        uses: actions/checkout@v7.0.1
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: 📦 Publish to the local repository
+        env:
+          PUBLISH_TASK: ${{ inputs.consumer-check-publish-task }}
+        run: ./gradlew "$PUBLISH_TASK"
+
+      - name: 🧩 Compile the consumer
+        env:
+          CONSUMER_DIRECTORY: ${{ inputs.consumer-check-directory }}
+        run: ./gradlew -p "$CONSUMER_DIRECTORY" compileKotlin
+
+  # ── STEP 6 ──────────────────────────────────────────────────
+  publish:
+    name: "🚀 Maven Central"
+    needs: [header-validation, format-check, build, tests, consumer-check]
+    if: |
+      !cancelled() &&
+      inputs.enable-publish &&
+      (needs.header-validation.result == 'success' || needs.header-validation.result == 'skipped') &&
+      (needs.format-check.result == 'success' || needs.format-check.result == 'skipped') &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped') &&
+      (needs.consumer-check.result == 'success' || needs.consumer-check.result == 'skipped')
+    runs-on: ${{ inputs.checks-platform }}
+    timeout-minutes: ${{ inputs.publish-timeout-minutes }}
+    steps:
+      - name: ☑️ Java Select
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: ⬇️ Get Sources
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: 🔎 Check the tag
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ || "$GITHUB_REF_NAME" == *SNAPSHOT* ]]; then
+            echo "::error::'$GITHUB_REF_NAME' is not a release tag"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"; then
+            echo "::error::the tagged commit is not on $DEFAULT_BRANCH"
+            exit 1
+          fi
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: 🚀 Sign and upload
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKey" ]]; then
+            echo "::error::SIGNING_KEY is not set"
+            exit 1
+          fi
+          ./gradlew publishToMavenCentral -PreleaseVersion="$GITHUB_REF_NAME" --no-configuration-cache
+
+          echo "Uploaded. Publish it at https://central.sonatype.com/publishing/deployments" >> "$GITHUB_STEP_SUMMARY"

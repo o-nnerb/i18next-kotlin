@@ -25,5 +25,5 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-    implementation("io.github.o-nnerb:http:0.1.0-SNAPSHOT")
+    implementation("io.github.o-nnerb:i18next-http:0.1.0-SNAPSHOT")
 }
