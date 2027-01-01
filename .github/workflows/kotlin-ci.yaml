@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'http/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.editorconfig'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'http/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.editorconfig'
+      - '.github/workflows/kotlin-ci.yaml'
+  workflow_dispatch: {}
+
+# The jobs only read the repository. Set here too, since the shared workflow is taken from another repository.
+permissions:
+  contents: read
+
+# Cancel stale runs of the same ref. Pushes to main use run_id so each gets its own group
+# (sharing one by ref can deadlock cancel-in-progress inside the reusable workflow).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: "Kotlin CI"
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    # Move to @main once the shared workflow is merged.
+    uses: request-dl/.github/.github/workflows/kotlin-ci.yaml@kotlin-ci
+    with:
+      name: i18next-kotlin
+      java-version: '21'
+
+      # Step 1 – Header Validation
+      enable-header-validation: true
+      header-use-regex: true
+      header-template: |
+        // Copyright \(c\) 20[0-9]{2} Brenno Giovanini de Moura
+        // SPDX-License-Identifier: MIT
+
+      # Step 2 – Format (ktlint, configured by .editorconfig)
+      enable-format: true
+
+      # Step 3 – Build
+      enable-build: true
+
+      # Step 4 – Tests
+      enable-tests: true
