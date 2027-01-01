@@ -90,7 +90,7 @@ Gradle picks the right artifact of each target. Maven users depend on the `-jvm`
 
 ## Building
 
-Requires JDK 21, and a Mac with Xcode for the Apple targets. The tests are `./gradlew jvmTest test` and
+Requires JDK 21, and a Mac with Xcode for the Apple targets. The tests are `./gradlew jvmTest` and
 `./gradlew macosArm64Test iosSimulatorArm64Test`.
 
 ## Checking on Android
