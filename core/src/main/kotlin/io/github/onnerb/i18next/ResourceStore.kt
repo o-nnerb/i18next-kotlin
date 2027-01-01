@@ -34,9 +34,11 @@ public class ResourceStore(
     public val data: Resources
         get() = storage
 
+    /** The languages the store holds, sorted. */
     public val languages: List<String>
         get() = storage.keys.sorted()
 
+    /** The namespaces the store holds for [lng], sorted. */
     public fun namespaces(lng: String): List<String> = storage[lng]?.keys?.sorted().orEmpty()
 
     /**
@@ -60,11 +62,13 @@ public class ResourceStore(
         return deepFind(bundle, key, keySeparator)
     }
 
+    /** The resources of [ns] in [lng], or null when the store has none. */
     public fun getResourceBundle(
         lng: String,
         ns: String,
     ): JsonElement? = storage[lng]?.get(ns)
 
+    /** Whether the store holds the namespace [ns] in [lng]. */
     public fun hasResourceBundle(
         lng: String,
         ns: String,

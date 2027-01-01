@@ -55,6 +55,9 @@ jobs:
       # Step 2 – Format (ktlint, configured by .editorconfig)
       enable-format: true
 
+      # Docs (Dokka: missing KDoc and broken links)
+      enable-docs: true
+
       # Step 3 – Build
       enable-build: true
 

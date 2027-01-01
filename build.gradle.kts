@@ -1,4 +1,5 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -42,6 +43,11 @@ subprojects {
         // Applied before the publishing plugin, which then puts the generated documentation in the javadoc jar.
         apply(plugin = "org.jetbrains.dokka")
         apply(plugin = "com.vanniktech.maven.publish")
+        // A public declaration without KDoc, or a link that resolves to nothing, fails the build.
+        configure<DokkaExtension> {
+            dokkaPublications.configureEach { failOnWarning = true }
+            dokkaSourceSets.configureEach { reportUndocumented = true }
+        }
         configure<MavenPublishBaseExtension> {
             // Uploads only: the deployment is released by hand in the Central Portal.
             publishToMavenCentral()

@@ -85,6 +85,25 @@ on:
         required: false
         type: number
 
+      # ── Docs ────────────────────────────────────────────────
+      enable-docs:
+        description: >-
+          Docs – Generate the API documentation with Dokka, which fails on the
+          warnings the build is configured to report
+        default: false
+        required: false
+        type: boolean
+      docs-tasks:
+        description: 'Space-separated Gradle tasks of Docs'
+        default: 'dokkaGenerate'
+        required: false
+        type: string
+      docs-timeout-minutes:
+        description: 'Timeout (minutes) for Docs'
+        default: 15
+        required: false
+        type: number
+
       # ── Step 3: Build ───────────────────────────────────────
       enable-build:
         description: 'Step 3 – Compile and package every module, without running tests'
@@ -203,6 +222,7 @@ concurrency:
 #       │
 #       ▼
 #  format-check
+#       ├──► docs (Dokka)
 #       │
 #       ▼
 #     build
@@ -335,6 +355,41 @@ jobs:
           echo "=== Running ktlint ${KTLINT_VERSION} ==="
           java -jar "$ktlint" --relative "${patterns[@]}"
           echo "✅ Formatting check passed"
+
+  # ── DOCS ────────────────────────────────────────────────────
+  # Gates nothing, so a documentation failure never hides the test results.
+  docs:
+    name: "📚 Docs"
+    needs: [header-validation, format-check]
+    if: |
+      !cancelled() &&
+      inputs.enable-docs &&
+      (needs.header-validation.result == 'success' || needs.header-validation.result == 'skipped') &&
+      (needs.format-check.result == 'success' || needs.format-check.result == 'skipped')
+    runs-on: ${{ inputs.checks-platform }}
+    timeout-minutes: ${{ inputs.docs-timeout-minutes }}
+    steps:
+      - name: ☑️ Java Select
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: ⬇️ Get Sources
+        uses: actions/checkout@v7.0.1
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: 📚 Generate the Documentation
+        env:
+          GRADLE_TASKS: ${{ inputs.docs-tasks }}
+          GRADLE_DEBUG: ${{ inputs.debug && '--info --stacktrace' || '' }}
+        run: |
+          read -r -a tasks <<< "$GRADLE_TASKS $GRADLE_DEBUG"
+          ./gradlew "${tasks[@]}"
 
   # ── STEP 3 ──────────────────────────────────────────────────
   build:
