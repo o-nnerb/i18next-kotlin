@@ -20,7 +20,7 @@ kotlin {
     macosArm64()
 
     sourceSets {
-        commonMain.dependencies { implementation("io.github.o-nnerb:i18next-core:0.1.0-SNAPSHOT") }
+        commonMain.dependencies { implementation("io.github.o-nnerb:i18next-http:0.1.0-SNAPSHOT") }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

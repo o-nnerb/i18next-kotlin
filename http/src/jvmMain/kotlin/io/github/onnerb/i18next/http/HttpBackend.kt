@@ -4,18 +4,13 @@
 package io.github.onnerb.i18next.http
 
 import io.github.onnerb.i18next.Backend
-import io.github.onnerb.i18next.BackendNotFoundException
-import io.github.onnerb.i18next.InvalidBackendKeyException
-import io.github.onnerb.i18next.InvalidResourceJsonException
-import io.github.onnerb.i18next.ResourceJson
+import io.github.onnerb.i18next.BackendException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.Call
@@ -34,7 +29,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-private const val DEFAULT_MAXIMUM_BYTES = 10L * 1024 * 1024
 private const val DEFAULT_CACHE_BYTES = 10L * 1024 * 1024
 
 /**
@@ -45,7 +39,7 @@ private const val DEFAULT_CACHE_BYTES = 10L * 1024 * 1024
  * // GET https://cdn.example.com/app/locales/pt/translation.json
  * ```
  *
- * A 2xx response is read as JSON; 404 and 410 are [BackendNotFoundException]; 408, 425, 429, 5xx and network errors are
+ * A 2xx response is read as JSON; 404 and 410 are [io.github.onnerb.i18next.BackendNotFoundException]; 408, 425, 429, 5xx and network errors are
  * [HttpTransientException], which the instance tries again; anything else is final.
  *
  * With a [cacheDirectory], responses are kept as their `Cache-Control` and `ETag` headers allow. When the server can't
@@ -126,7 +120,7 @@ public class HttpBackend(
         isUpdate: Boolean,
     ) {
         val path = addPath ?: return
-        val payload = JsonObject(mapOf(key to JsonPrimitive(fallbackValue.orEmpty()))).toString()
+        val payload = missingKeyPayload(key, fallbackValue)
         val requests =
             languages.map {
                 val body = payload.toRequestBody("application/json".toMediaType())
@@ -142,11 +136,11 @@ public class HttpBackend(
                     .map { request ->
                         async {
                             try {
-                                execute(request) { check(it) }
+                                execute(request) { checkStatus(it.code) }
                                 null
                             } catch (cancellation: CancellationException) {
                                 throw cancellation
-                            } catch (error: IOException) {
+                            } catch (error: BackendException) {
                                 error
                             }
                         }
@@ -160,10 +154,7 @@ public class HttpBackend(
         language: String,
         namespace: String,
     ): HttpUrl {
-        for (component in listOf(language, namespace)) {
-            val isSafe = component.isNotEmpty() && '/' !in component && '\\' !in component && ".." !in component
-            if (!isSafe || component == ".") throw InvalidBackendKeyException(component)
-        }
+        requireSafeComponents(language, namespace)
 
         fun fill(text: String) = text.replace("{{lng}}", language).replace("{{ns}}", namespace)
 
@@ -190,34 +181,19 @@ public class HttpBackend(
             chain.proceed(builder.build())
         }
 
-    private fun check(response: Response) {
-        val status = response.code
-        when {
-            response.isSuccessful -> return
-            status == 408 || status == 425 || status == 429 || status >= 500 -> throw HttpTransientException(status)
-            else -> throw HttpStatusException(status)
-        }
-    }
-
     private fun bundle(
         response: Response,
         language: String,
         namespace: String,
     ): JsonElement {
-        if (response.code == 404 || response.code == 410) throw BackendNotFoundException(language, namespace)
-        check(response)
+        checkBundleStatus(response.code, language, namespace)
 
         val body = response.body
         if (body.contentLength() > maximumResponseBytes) throw HttpResponseTooLargeException(maximumResponseBytes)
         val source = body.source()
         // Asks for one byte more than the limit, so that an answer that never ends is not read whole.
         if (source.request(maximumResponseBytes + 1)) throw HttpResponseTooLargeException(maximumResponseBytes)
-        val text = source.readUtf8()
-        return try {
-            ResourceJson.parse(text)
-        } catch (error: InvalidResourceJsonException) {
-            throw HttpInvalidResponseException(error)
-        }
+        return parseBundle(source.readUtf8())
     }
 
     // The copy in the cache, however stale, or null when there is none.
@@ -236,6 +212,8 @@ public class HttpBackend(
         return try {
             execute(request.newBuilder().cacheControl(stale).build()) { bundle(it, language, namespace) }
         } catch (_: IOException) {
+            null
+        } catch (_: BackendException) {
             null
         }
     }
@@ -269,7 +247,7 @@ public class HttpBackend(
                             }
 
                             // The connection broke while the body was being read.
-                            error.isNetworkError() -> {
+                            error is IOException -> {
                                 continuation.resumeWithException(HttpTransientException(null, error))
                             }
 
@@ -281,12 +259,24 @@ public class HttpBackend(
                 },
             )
         }
-
-    private fun Throwable.isNetworkError(): Boolean =
-        this is IOException &&
-            this !is HttpTransientException &&
-            this !is HttpStatusException &&
-            this !is HttpResponseTooLargeException &&
-            this !is HttpInvalidResponseException &&
-            this !is BackendNotFoundException
 }
+
+/** An [HttpBackend] with OkHttp. */
+public actual fun httpBackend(
+    baseUrl: String,
+    loadPath: String,
+    addPath: String?,
+    headers: Map<String, String>,
+    cacheDirectory: String?,
+    timeoutMillis: Long,
+    maximumResponseBytes: Long,
+): Backend =
+    HttpBackend(
+        baseUrl = baseUrl,
+        loadPath = loadPath,
+        addPath = addPath,
+        headers = headers,
+        cacheDirectory = cacheDirectory?.let(::File),
+        timeoutMillis = timeoutMillis,
+        maximumResponseBytes = maximumResponseBytes,
+    )
