@@ -48,6 +48,11 @@ To run it locally:
 
 MIT. See [LICENSE](LICENSE).
 
+## Documentation
+
+[Dokka](https://github.com/Kotlin/dokka) builds the API reference from the KDoc comments: `./gradlew dokkaGenerate` writes it
+to `build/dokka/html` of each module, and releases ship it in the javadoc jar.
+
 ## Releasing
 
 Push a version tag without a `v` prefix, on a commit of `main`:

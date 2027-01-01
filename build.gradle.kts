@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.maven.publish) apply false
+    alias(libs.plugins.dokka) apply false
 }
 
 allprojects {
@@ -38,6 +39,8 @@ subprojects {
             options.release = 11
         }
 
+        // Applied before the publishing plugin, which then puts the generated documentation in the javadoc jar.
+        apply(plugin = "org.jetbrains.dokka")
         apply(plugin = "com.vanniktech.maven.publish")
         configure<MavenPublishBaseExtension> {
             // Uploads only: the deployment is released by hand in the Central Portal.

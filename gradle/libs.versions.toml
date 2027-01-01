@@ -5,6 +5,7 @@ kotlin-consumer = "2.2.21"
 # JUnit 6 needs Java 17, above the Java 11 the modules target.
 junit = "5.14.5"
 maven-publish = "0.37.0"
+dokka = "2.3.1"
 # Built with Kotlin 2.2: a newer one may not be readable by kotlin-consumer.
 serialization = "1.9.0"
 
@@ -16,4 +17,5 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }
