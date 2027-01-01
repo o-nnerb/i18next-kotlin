@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "i18next-kotlin"
 
-include("core", "http", "icu")
+include("core", "formatters", "http", "icu")

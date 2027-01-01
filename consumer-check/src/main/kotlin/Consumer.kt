@@ -8,6 +8,7 @@ import io.github.onnerb.i18next.PluralResolver
 import io.github.onnerb.i18next.ResourceJson
 import io.github.onnerb.i18next.ResourceStore
 import io.github.onnerb.i18next.TranslationOptions
+import io.github.onnerb.i18next.formatters.BuiltInFormats
 import io.github.onnerb.i18next.http.HttpBackend
 import io.github.onnerb.i18next.icu.IcuMessageFormat
 
@@ -33,3 +34,9 @@ suspend fun load(): String {
 fun greet(): String = I18next { lng = "pt" }.t("hi", "name" to "Ana")
 
 fun icu(): I18next = I18next { messageFormat = IcuMessageFormat() }
+
+fun formatted(): String =
+    I18next {
+        lng = "en-US"
+        formats = BuiltInFormats.all
+    }.t("total", "amount" to 5, "defaultValue" to "{{amount, currency(USD)}}")

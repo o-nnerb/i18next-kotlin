@@ -15,7 +15,7 @@ set -euo pipefail
 branch=$1 title=$2 body=$3
 work=$(mktemp -d)
 
-git ls-files --modified --others --exclude-standard -- core/src | sort -u > "$work/files"
+git ls-files --modified --others --exclude-standard -- core/src core/data formatters/data | sort -u > "$work/files"
 if [ ! -s "$work/files" ]; then
     echo "Nothing changed."
     exit 0

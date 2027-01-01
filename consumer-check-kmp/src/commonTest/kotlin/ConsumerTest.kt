@@ -14,4 +14,14 @@ class ConsumerTest {
     fun formatsIcuMessages() {
         assertEquals("1,500 files", count(1500))
     }
+
+    @Test
+    fun formats() {
+        assertEquals("\$5.00", formatted())
+    }
+
+    @Test
+    fun formatsIcuMessagesWithTheFormatters() {
+        assertEquals("\$5.00", icuWithFormatters(5))
+    }
 }

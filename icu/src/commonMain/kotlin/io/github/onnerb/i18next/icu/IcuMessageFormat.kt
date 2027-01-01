@@ -69,8 +69,8 @@ public fun interface IcuErrorHandler {
  *   `short`, `medium`, `long` and `full` styles and the skeletons with the same fields, a single date field, and the
  *   time of day.
  *
- * What is not available makes the message fail, as a broken one does. To format it all, or differently, pass your own
- * formatters in [formats].
+ * What is not available makes the message fail, as a broken one does. To format more, or differently, pass other
+ * formatters in [formats], such as `BuiltInFormats.all` of the `i18next-formatters` module.
  *
  * An instance can be shared between threads.
  *

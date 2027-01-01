@@ -25,6 +25,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
+    implementation("io.github.o-nnerb:i18next-formatters:0.1.0-SNAPSHOT")
     implementation("io.github.o-nnerb:i18next-http:0.1.0-SNAPSHOT")
     implementation("io.github.o-nnerb:i18next-icu:0.1.0-SNAPSHOT")
 }

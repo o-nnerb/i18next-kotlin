@@ -8,9 +8,11 @@ import io.github.onnerb.i18next.I18next
 import io.github.onnerb.i18next.ResourceJson
 import io.github.onnerb.i18next.SystemLanguageDetector
 import io.github.onnerb.i18next.TranslationOptions
+import io.github.onnerb.i18next.formatters.BuiltInFormats
 import io.github.onnerb.i18next.http.HttpBackend
 import io.github.onnerb.i18next.icu.IcuMessageFormat
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
@@ -37,6 +39,33 @@ object Smoke {
             i18n.t("nested", name),
             i18n.languageUtils.format("iw-IL"),
         )
+    }
+
+    /** The formatters use Android's own locale data, and look up its date patterns at run time. */
+    fun format(): List<String> {
+        val templates =
+            listOf(
+                "{{v, number(maximumFractionDigits: 1)}}",
+                "{{v, currency(EUR)}}",
+                "{{v, number(style: percent)}}",
+                "{{when, datetime(dateStyle: long; timeZone: UTC)}}",
+                "{{when, datetime(year: numeric; month: long; day: numeric; timeZone: UTC)}}",
+                "{{when, datetime(hour: 2-digit; minute: 2-digit; hourCycle: h23; timeZone: UTC)}}",
+                "{{v, relativetime(day)}}",
+                "{{names, list}}",
+            )
+        val i18n =
+            I18next {
+                lng = "en-US"
+                formats = BuiltInFormats.all
+            }
+        val values =
+            mapOf(
+                "v" to JsonPrimitive(1234.56),
+                "when" to JsonPrimitive(1_700_000_000_000),
+                "names" to JsonArray(listOf(JsonPrimitive("Ana"), JsonPrimitive("Bia"))),
+            )
+        return templates.map { i18n.t("missing", TranslationOptions(variables = values, defaultValue = it)) }
     }
 
     /** ICU messages, whose numbers and dates Android formats with its own ICU. */
