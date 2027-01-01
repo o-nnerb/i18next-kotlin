@@ -66,7 +66,7 @@ Requires JDK 21.
 ## Checking on Android
 
 `android-check` runs the library on a device: an app shrunk by R8 that uses the published artifacts, and every i18next
-scenario on Android's runtime. It needs the Android SDK and an emulator, so CI doesn't run it.
+scenario on Android's runtime. CI runs it on API 26 and 36. To run it here, with the Android SDK and an emulator:
 
 ```sh
 ./gradlew publishAllPublicationsToConsumerCheckRepository
