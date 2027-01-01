@@ -53,6 +53,11 @@ MIT. See [LICENSE](LICENSE).
 [Dokka](https://github.com/Kotlin/dokka) builds the API reference from the KDoc comments: `./gradlew dokkaGenerate` writes it
 to `build/dokka/html` of each module, and releases ship it in the javadoc jar.
 
+## Data updates
+
+The `Update CLDR data` workflow runs monthly and opens a pull request when a new CLDR release changes the plural rules
+or their samples, or when the ICU of the macOS runner gives different BCP 47 aliases.
+
 ## Releasing
 
 Push a version tag without a `v` prefix, on a commit of `main`:
