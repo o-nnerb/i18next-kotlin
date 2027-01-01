@@ -3,6 +3,16 @@
 
 package io.github.onnerb.i18next
 
+/** Which languages `saveMissing` reports a key for. */
+public enum class SaveMissingTo {
+    /** The fallback languages (the current one when there are none). */
+    FALLBACK,
+    CURRENT,
+
+    /** The whole resolution hierarchy. */
+    ALL,
+}
+
 /** Settings of an [I18next] instance, as i18next's `init` options. */
 public class I18nextOptions {
     /** The active language. */
@@ -100,8 +110,88 @@ public class I18nextOptions {
     /** How variables and nested keys are written and replaced. */
     public var interpolation: InterpolationOptions = InterpolationOptions()
 
+    /** Reports keys that `t` could not find, to [missingKeyHandler] or the backend. */
+    public var saveMissing: Boolean = false
+
+    /** Which languages a missing key is reported for. */
+    public var saveMissingTo: SaveMissingTo = SaveMissingTo.FALLBACK
+
+    /** With a count, report every plural form of the language instead of the bare key. */
+    public var saveMissingPlurals: Boolean = true
+
+    /** Also report keys that exist but whose text differs from the `defaultValue` given. */
+    public var updateMissing: Boolean = false
+
+    /** With [saveMissing], report a key that has no default without a value, instead of with the key as its value. */
+    public var missingKeyNoValueFallbackToKey: Boolean = false
+
+    /** Receives every key reported by [saveMissing]; without it the backend's `create` is used. */
+    public var missingKeyHandler: ((MissingKey) -> Unit)? = null
+
+    /** Chooses the language when [lng] is not set. */
+    public var languageDetector: LanguageDetector? = null
+
+    /** Languages to load in addition to the active one (and its fallbacks). */
+    public var preload: List<String> = emptyList()
+
+    /** Where missing bundles are loaded from. Without one, only [resources] are available. */
+    public var backend: Backend? = null
+
+    /** Limits of the [backend]. */
+    public var backendOptions: BackendOptions = BackendOptions()
+
+    /** With [resources] set, the backend is ignored unless this is true (bundled resources are the whole truth). */
+    public var partialBundledLanguages: Boolean = false
+
     /** Changes [interpolation]. */
     public fun interpolation(configure: InterpolationOptions.() -> Unit) {
         interpolation.configure()
+    }
+
+    internal fun copy(): I18nextOptions {
+        val copy = I18nextOptions()
+        copy.lng = lng
+        copy.fallbackLng = fallbackLng
+        copy.load = load
+        copy.lowerCaseLng = lowerCaseLng
+        copy.cleanCode = cleanCode
+        copy.supportedLngs = supportedLngs
+        copy.nonExplicitSupportedLngs = nonExplicitSupportedLngs
+        copy.defaultNS = defaultNS
+        copy.ns = ns
+        copy.fallbackNS = fallbackNS
+        copy.resources = resources
+        copy.keySeparator = keySeparator
+        copy.nsSeparator = nsSeparator
+        // The setters above marked both as chosen.
+        copy.isKeySeparatorSet = isKeySeparatorSet
+        copy.isNsSeparatorSet = isNsSeparatorSet
+        copy.contextSeparator = contextSeparator
+        copy.pluralSeparator = pluralSeparator
+        copy.returnEmptyString = returnEmptyString
+        copy.returnNull = returnNull
+        copy.returnObjects = returnObjects
+        copy.joinArrays = joinArrays
+        copy.appendNamespaceToMissingKey = appendNamespaceToMissingKey
+        copy.appendNamespaceToCIMode = appendNamespaceToCIMode
+        copy.parseMissingKeyHandler = parseMissingKeyHandler
+        copy.returnedObjectHandler = returnedObjectHandler
+        copy.missingInterpolationHandler = missingInterpolationHandler
+        copy.formats = formats
+        copy.postProcessors = postProcessors
+        copy.postProcess = postProcess
+        copy.interpolation = interpolation.copy()
+        copy.saveMissing = saveMissing
+        copy.saveMissingTo = saveMissingTo
+        copy.saveMissingPlurals = saveMissingPlurals
+        copy.updateMissing = updateMissing
+        copy.missingKeyNoValueFallbackToKey = missingKeyNoValueFallbackToKey
+        copy.missingKeyHandler = missingKeyHandler
+        copy.languageDetector = languageDetector
+        copy.preload = preload
+        copy.backend = backend
+        copy.backendOptions = backendOptions
+        copy.partialBundledLanguages = partialBundledLanguages
+        return copy
     }
 }

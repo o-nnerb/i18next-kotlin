@@ -36,6 +36,24 @@ public class InterpolationOptions {
     public var skipOnVariables: Boolean = true
     public var defaultVariables: Map<String, JsonElement> = emptyMap()
     public var useRawValueToEscape: Boolean = false
+
+    internal fun copy(): InterpolationOptions {
+        val copy = InterpolationOptions()
+        copy.escapeValue = escapeValue
+        copy.prefix = prefix
+        copy.suffix = suffix
+        copy.unescapePrefix = unescapePrefix
+        copy.unescapeSuffix = unescapeSuffix
+        copy.formatSeparator = formatSeparator
+        copy.nestingPrefix = nestingPrefix
+        copy.nestingSuffix = nestingSuffix
+        copy.nestingOptionsSeparator = nestingOptionsSeparator
+        copy.maxReplaces = maxReplaces
+        copy.skipOnVariables = skipOnVariables
+        copy.defaultVariables = defaultVariables
+        copy.useRawValueToEscape = useRawValueToEscape
+        return copy
+    }
 }
 
 /**

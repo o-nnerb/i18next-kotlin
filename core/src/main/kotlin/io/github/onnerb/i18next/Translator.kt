@@ -277,6 +277,15 @@ internal class Translator(
         val value = result ?: return done(JsonPrimitive(key), resolved)
         val text = value.stringOrNull ?: return done(value, resolved)
 
+        // A key that was not found (or whose text differs from the default given) is reported before interpolation.
+        val updateMissing = opt.hasDefaultValue && defaultValue != text && options.updateMissing
+        if (container == null && (usedKey || usedDefault || updateMissing)) {
+            val noValue =
+                (opt.missingKeyNoValueFallbackToKey == true || options.missingKeyNoValueFallbackToKey) && usedKey
+            val report = Report(key, namespace, text, text.takeUnless { noValue }, defaultValue, updateMissing)
+            reportMissing(report, opt, state)
+        }
+
         var output = extend(text, keys, opt, state, resolved)
         val separator = nsSeparator(opt) ?: ":"
         if (usedKey && output == key && options.appendNamespaceToMissingKey) output = "$namespace$separator$key"
@@ -286,6 +295,69 @@ internal class Translator(
             output = parse(reported, output.takeIf { usedDefault }, opt)
         }
         return done(JsonPrimitive(output), resolved)
+    }
+
+    private class Report(
+        val key: String,
+        val namespace: String,
+        /** What `t` is about to return, before interpolation. */
+        val text: String,
+        val valueForMissing: String?,
+        val defaultValue: String?,
+        val isUpdate: Boolean,
+    )
+
+    /**
+     * i18next's `saveMissing`: hands the key to `missingKeyHandler` (or the backend) once per language, and per plural
+     * form when `saveMissingPlurals` is on, then emits the event.
+     */
+    private fun reportMissing(
+        report: Report,
+        opt: TranslationOptions,
+        state: CallState,
+    ) {
+        if (!options.saveMissing) return
+
+        val current = opt.lng ?: state.language
+        val fallbacks = i18n.languageUtils.fallbackCodes(options.fallbackLng, current)
+        val languages =
+            when {
+                options.saveMissingTo == SaveMissingTo.FALLBACK && fallbacks.isNotEmpty() -> fallbacks
+                options.saveMissingTo == SaveMissingTo.ALL -> i18n.languageUtils.hierarchy(current)
+                else -> listOfNotNull(current)
+            }
+
+        fun send(
+            targets: List<String>,
+            key: String,
+            specific: String?,
+        ) {
+            val fallbackValue =
+                if (opt.hasDefaultValue && specific != report.text) specific else report.valueForMissing
+            val missing = MissingKey(targets, report.namespace, key, fallbackValue, report.isUpdate)
+            val handler = options.missingKeyHandler
+            if (handler != null) handler(missing) else i18n.save(missing)
+            i18n.hub.emit(I18nextEvent.Missing(missing, report.text))
+        }
+
+        val count = opt.count?.toDouble()
+        if (!options.saveMissingPlurals || count == null) {
+            send(languages, report.key, report.defaultValue)
+            return
+        }
+
+        val forms = if (opt.ordinal) opt.ordinalDefaultValues else opt.defaultValues
+        val zeroNeeded = count == 0.0 && !opt.ordinal && !opt.defaultValues[PluralCategory.ZERO].isNullOrEmpty()
+        val separator = options.pluralSeparator
+        for (language in languages) {
+            var categories = i18n.plurals.categories(language, opt.ordinal)
+            if (zeroNeeded && PluralCategory.ZERO !in categories) categories = categories + PluralCategory.ZERO
+            for (category in categories) {
+                val suffix = separator + (if (opt.ordinal) "ordinal$separator" else "") + category.key
+                val specific = forms[category]?.takeIf { it.isNotEmpty() } ?: report.defaultValue
+                send(listOf(language), report.key + suffix, specific)
+            }
+        }
     }
 
     private fun done(
@@ -412,7 +484,8 @@ internal class Translator(
                     code,
                     namespace,
                     candidate,
-                    keySeparator = keySeparator(opt),
+                    // Only the call overrides the store's: a clone shares the store, whatever its own separator.
+                    keySeparator = if (opt.keySeparator != null) opt.keySeparator.text else i18n.store.keySeparator,
                     ignoreJSONStructure = opt.ignoreJSONStructure ?: i18n.store.ignoreJSONStructure,
                 )
         }
@@ -501,7 +574,7 @@ internal class Translator(
                 usedNS = resolved.usedNS,
                 translator = i18n,
             )
-        return names.fold(text) { result, name -> i18n.postProcessors[name]?.process(result, context) ?: result }
+        return names.fold(text) { result, name -> i18n.postProcessor(name)?.process(result, context) ?: result }
     }
 
     private fun interpolate(
@@ -548,7 +621,7 @@ internal class Translator(
         language: String?,
     ): Formatting =
         Formatting { name, value, arguments, variable ->
-            val format = i18n.formats[name]
+            val format = i18n.format(name)
             if (format == null || value === JsonNull) return@Formatting null
 
             val merged = LinkedHashMap(arguments)

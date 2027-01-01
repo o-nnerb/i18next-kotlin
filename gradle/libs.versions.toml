@@ -8,8 +8,12 @@ maven-publish = "0.37.0"
 dokka = "2.3.1"
 # Built with Kotlin 2.2: a newer one may not be readable by kotlin-consumer.
 serialization = "1.9.0"
+# Built with Kotlin 2.2, as serialization.
+coroutines = "1.11.0"
 
 [libraries]
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
