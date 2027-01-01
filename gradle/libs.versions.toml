@@ -1,0 +1,13 @@
+[versions]
+kotlin = "2.5.0"
+# The oldest Kotlin that can consume the library (see consumer-check).
+kotlin-consumer = "2.2.21"
+# JUnit 6 needs Java 17, above the Java 11 the modules target.
+junit = "5.14.5"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

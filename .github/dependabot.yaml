@@ -1,0 +1,16 @@
+version: 2
+updates:
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # JUnit 6 needs Java 17, above the Java 11 the modules target.
+      - dependency-name: "org.junit*"
+        update-types: ["version-update:semver-major"]
