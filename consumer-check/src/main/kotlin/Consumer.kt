@@ -3,6 +3,7 @@
 
 import io.github.onnerb.i18next.LanguageUtils
 import io.github.onnerb.i18next.Library
+import io.github.onnerb.i18next.PluralResolver
 import io.github.onnerb.i18next.ResourceJson
 import io.github.onnerb.i18next.ResourceStore
 import io.github.onnerb.i18next.http.HttpModule
@@ -14,3 +15,5 @@ fun lookUp(): Any? {
     store.addResourceBundle("pt", "app", ResourceJson.parse("""{"ok":"OK"}"""))
     return LanguageUtils().hierarchy("pt-BR").firstNotNullOfOrNull { store.getResource(it, "app", "ok") }
 }
+
+fun pluralKey(count: Double): String = "item" + PluralResolver().suffix(count, "pt-BR")
