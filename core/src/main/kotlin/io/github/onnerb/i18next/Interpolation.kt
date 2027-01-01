@@ -15,6 +15,12 @@ import kotlinx.serialization.json.JsonElement
  * @property skipOnVariables a variable that isn't given leaves `{{name}}` in place. When false it becomes empty.
  * @property defaultVariables variables every translation has; those of the call win.
  * @property useRawValueToEscape escapes only values that are texts.
+ * @property prefix what opens a variable.
+ * @property suffix what closes a variable.
+ * @property formatSeparator separates a variable from its formatters.
+ * @property nestingPrefix what opens a reference to another key.
+ * @property nestingSuffix what closes a reference to another key.
+ * @property nestingOptionsSeparator separates a referenced key from its options.
  */
 public class InterpolationOptions {
     public var escapeValue: Boolean = true
@@ -38,6 +44,7 @@ public class InterpolationOptions {
  * @property text the text being interpolated (earlier placeholders may already be replaced).
  * @property placeholder the whole placeholder, such as `{{name}}`.
  * @property expression what is inside it, such as `name` or `name, number`.
+ * @property options the options of the call.
  */
 public data class MissingInterpolation(
     val text: String,
@@ -48,6 +55,7 @@ public data class MissingInterpolation(
 
 /** Gives the text of a variable that wasn't provided; null means an empty text. It is escaped like any value. */
 public fun interface MissingInterpolationHandler {
+    /** The text to use for the [missing] variable. */
     public fun text(missing: MissingInterpolation): String?
 }
 
@@ -67,6 +75,7 @@ public data class FormatContext(
 
 /** A `{{value, name(arg: x)}}` formatter. Throwing leaves the value as it was. */
 public fun interface Format {
+    /** The formatted form of [value]. */
     public fun format(
         value: JsonElement,
         context: FormatContext,
