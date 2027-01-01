@@ -3,11 +3,6 @@ plugins {
     `java-library`
 }
 
-kotlin {
-    jvmToolchain(21)
-    explicitApi()
-}
-
 dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(kotlin("test"))

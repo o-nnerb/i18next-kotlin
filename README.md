@@ -24,6 +24,22 @@ Formatters and ICU come later. Kotlin Multiplatform is not a goal of this versio
 
 Requires JDK 21.
 
+## Compatibility
+
+- Consumable from Kotlin 2.2.21 or newer.
+- Java 11 bytecode. Android 8 (API 26) is the oldest Android target.
+
+Dependencies have to be releases that Kotlin 2.2.21 can read. CI builds `consumer-check` with that version.
+To run it locally:
+
+```bash
+./gradlew publishAllPublicationsToConsumerCheckRepository
+```
+
+```bash
+./gradlew -p consumer-check compileKotlin
+```
+
 ```bash
 ./gradlew build
 ```

@@ -6,6 +6,7 @@ on:
     paths:
       - 'core/**'
       - 'http/**'
+      - 'consumer-check/**'
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'core/**'
       - 'http/**'
+      - 'consumer-check/**'
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
@@ -62,3 +64,30 @@ jobs:
 
       # Step 4 – Tests
       enable-tests: true
+
+  # Compiles a project on the oldest supported Kotlin against the published modules.
+  consumer:
+    name: "🧩 Kotlin 2.2.21 consumer"
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: ☑️ Java Select
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: ⬇️ Get Sources
+        uses: actions/checkout@v7.0.1
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: 📦 Publish to the local repository
+        run: ./gradlew publishAllPublicationsToConsumerCheckRepository
+
+      - name: 🧩 Compile the consumer
+        run: ./gradlew -p consumer-check compileKotlin
