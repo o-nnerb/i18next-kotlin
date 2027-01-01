@@ -28,3 +28,5 @@ suspend fun load(): String {
     i18n.changeLanguage("pt")
     return i18n.t("hi")
 }
+
+fun greet(): String = I18next { lng = "pt" }.t("hi", "name" to "Ana")

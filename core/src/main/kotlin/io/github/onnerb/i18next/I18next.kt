@@ -451,6 +451,17 @@ public class I18next private constructor(
         options: TranslationOptions = TranslationOptions(),
     ): String = t(listOf(key), options)
 
+    /**
+     * The text of [key], with its variables written inline: `t("hi", "name" to "Ana")`.
+     *
+     * `count` (a number), `context`, `ordinal`, `defaultValue`, `lng` and `ns` are the options of i18next by those
+     * names; the rest are variables. Use [TranslationOptions] for anything else.
+     */
+    public fun t(
+        key: String,
+        vararg values: Pair<String, Any?>,
+    ): String = t(listOf(key), inlineOptions(values))
+
     /** Tries the keys in order and uses the first that resolves; if none does, the last key is returned. */
     public fun t(
         keys: List<String>,
@@ -609,6 +620,12 @@ public class FixedT internal constructor(
         key: String,
         options: TranslationOptions = TranslationOptions(),
     ): String = invoke(listOf(key), options)
+
+    /** The text of [key], with what this function is bound to and inline variables, as [I18next.t] takes them. */
+    public operator fun invoke(
+        key: String,
+        vararg values: Pair<String, Any?>,
+    ): String = invoke(listOf(key), inlineOptions(values))
 
     /** The text of the first of [keys] that resolves, with what this function is bound to. */
     public operator fun invoke(

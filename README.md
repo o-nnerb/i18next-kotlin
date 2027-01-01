@@ -16,8 +16,11 @@ val i18n =
         resources = mapOf("pt" to mapOf("translation" to ResourceJson.parse("""{"item_other":"{{count}} itens"}""")))
     }
 
-i18n.t("item", TranslationOptions(count = 3)) // "3 itens"
+i18n.t("item", "count" to 3) // "3 itens"
 ```
+
+Variables go inline (`t("hi", "name" to "Ana")`), as do `count`, `context`, `ordinal`, `defaultValue`, `lng` and
+`ns`. `TranslationOptions` holds every option of a call.
 
 With a `Backend`, bundles are loaded as they are needed. Loading and changing language are `suspend` functions, `t`
 is not:
