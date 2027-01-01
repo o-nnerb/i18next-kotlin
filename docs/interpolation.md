@@ -91,8 +91,26 @@ i18n.t("shout", "word" to "go") // "GO"
 i18n.t("cheer", "word" to "go") // "gogogo"
 ```
 
-A format that isn't registered, or that throws, leaves the value as it was. The formats that come with i18next
-(`number`, `currency`, `datetime` and the others) are not here yet.
+A format that isn't registered, or that throws, leaves the value as it was.
+
+## Built-in formats
+
+The `number`, `currency`, `datetime`, `relativetime` and `list` formats of i18next are in the `formatters` module
+(`i18next-formatters`), which is in the source and not in a release yet. With these resources:
+
+```json
+{ "total": "{{value, number}}", "people": "{{names, list}}" }
+```
+
+Register them all with `addBuiltInFormats`, or with `formats = BuiltInFormats.all` in the options:
+
+```kotlin
+i18n.addBuiltInFormats()
+i18n.t("total", "value" to 1234.5) // "1,234.5"
+i18n.t("people", "names" to listOf("Ana", "Bia", "Caio")) // "Ana, Bia, and Caio"
+```
+
+What each platform can do differs: see [Formatters](../README.md#formatters).
 
 ## Post-processors
 

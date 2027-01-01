@@ -20,6 +20,7 @@ class GuidesInSyncTest {
     private val tests: List<List<String>> =
         listOf(
             "core/src/commonTest/kotlin/io/github/onnerb/i18next/guides",
+            "formatters/src/commonTest/kotlin/io/github/onnerb/i18next/formatters",
             "http/src/commonTest/kotlin/io/github/onnerb/i18next/http",
             "http/src/jvmTest/kotlin/io/github/onnerb/i18next/http",
         ).flatMap { File(root, it).listFiles().orEmpty().toList() }

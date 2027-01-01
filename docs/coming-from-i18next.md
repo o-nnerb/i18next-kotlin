@@ -50,10 +50,10 @@ translation but picks no plural.
   [Instances](instances.md).
 - The values of the `-u-` keywords of a BCP 47 tag are left as written.
 
-## Not here yet
+## Formatters and ICU
 
-The formatters that come with i18next (`number`, `currency`, `datetime`, `relativetime`, `list`) and ICU
-MessageFormat are not ported. You can [register your own formats](interpolation.md#formats).
+ICU MessageFormat is not ported. The formatters that come with i18next are, in the `formatters` module, which is not
+in a release yet: see [built-in formats](interpolation.md#built-in-formats).
 
 ## Conformance
 

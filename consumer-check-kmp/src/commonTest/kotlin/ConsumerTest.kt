@@ -9,4 +9,9 @@ class ConsumerTest {
     fun translates() {
         assertEquals("Oi, Ana", greet("Ana"))
     }
+
+    @Test
+    fun formats() {
+        assertEquals("\$5.00", formatted())
+    }
 }

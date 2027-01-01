@@ -16,12 +16,13 @@ From Maven Central:
 ```kotlin
 dependencies {
     implementation("io.github.o-nnerb:i18next-core:0.1.0")
+    // Optional: number, currency, datetime, relativetime and list formatters. Not in a release yet.
     // Optional: translations over HTTP. 0.1.0 is for the JVM and Android only.
     implementation("io.github.o-nnerb:i18next-http:0.1.0")
 }
 ```
 
-In a multiplatform project both go in `commonMain`, except that `i18next-http` 0.1.0 is for `androidMain` or
+In a multiplatform project they all go in `commonMain`, except that `i18next-http` 0.1.0 is for `androidMain` or
 `jvmMain` only.
 
 > [!NOTE]
@@ -70,6 +71,40 @@ It asks for `locales/{{lng}}/{{ns}}.json` (see `loadPath`). Responses are cached
 copy is used when the server can't be reached. Bundles passed in `resources` with `partialBundledLanguages` are not
 read again by themselves: call `reloadResources()` to refresh them.
 
+## Formatters
+
+With the `formatters` module, templates can use i18next's built-in formatters:
+
+```kotlin
+val i18n =
+    I18next {
+        lng = "pt-BR"
+        formats = BuiltInFormats.all // or i18n.addBuiltInFormats() on an existing instance
+        resources = mapOf("pt-BR" to mapOf("translation" to ResourceJson.parse("""{"total":"{{v, currency(BRL)}}"}""")))
+    }
+
+i18n.t("total", "v" to 1234.5) // "R$ 1.234,50"
+```
+
+Numbers and dates are written by each platform: `java.text` and `java.time` on the JVM and Android, Foundation on iOS
+and macOS. So those texts can differ a little between platforms and system versions (spaces, symbols, punctuation), and
+not everything `Intl` does is available everywhere. Relative times and lists come from Unicode CLDR tables in the
+library, so they read the same everywhere (the number inside a relative time is the platform's).
+
+What can't be done leaves the value as it was:
+
+| | JVM and Android | iOS and macOS |
+| --- | --- | --- |
+| `number`, `currency` | yes | yes |
+| `notation: scientific` and `engineering` | plain numbers | plain numbers |
+| `notation: compact`, `currencyDisplay: narrowSymbol` | no | no |
+| `style: unit`, `currencyDisplay: name`, `currencySign: accounting` | no | yes |
+| `datetime` with `dateStyle` and `timeStyle` | yes | yes |
+| `datetime` with fields (`month: long`, `hour: numeric`, …) | Android, or JDK 19 and newer | yes |
+| `relativetime`, `list` | yes | yes |
+
+On the JVM and Android, a formatter of your own registered with the same name fills a gap.
+
 `i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
 
 ## Guides
@@ -89,14 +124,16 @@ read again by themselves: call `reloadResources()` to refresh them.
 
 - Core: `t()`, plurals and interpolation.
 - HTTP backend.
+- Built-in formatters.
 
-Formatters and ICU come later.
+ICU comes later.
 
 ## Modules
 
 | Module | Package | Targets |
 | --- | --- | --- |
 | `core` | `io.github.onnerb.i18next` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
+| `formatters` | `io.github.onnerb.i18next.formatters` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 | `http` | `io.github.onnerb.i18next.http` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 
 Gradle picks the right artifact of each target. Maven users depend on the `-jvm` artifacts.
@@ -155,7 +192,8 @@ to `build/dokka/html` of each module, and releases ship it in the javadoc jar.
 ## Data updates
 
 The `Update CLDR data` workflow runs monthly and opens a pull request when a new CLDR release changes the plural rules
-or their samples, or when the CLDR inside Node.js gives different BCP 47 aliases.
+or their samples, or when the CLDR inside Node.js gives different BCP 47 aliases, relative times or list patterns
+(`scripts/generate-formatter-data.js`).
 
 ## Releasing
 
@@ -166,11 +204,11 @@ git tag -s 0.1.0 -m 0.1.0
 git push origin 0.1.0
 ```
 
-The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core` and `i18next-http` to the Central Portal. Nothing is
+The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core`, `i18next-formatters` and `i18next-http` to the Central Portal. Nothing is
 public until the deployment is published by hand at <https://central.sonatype.com/publishing/deployments>. A version
 published on Maven Central can't be changed or removed.
 
 ## Third-party data
 
-The plural rules and BCP 47 aliases come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
+The plural rules, BCP 47 aliases, relative times and list patterns come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
 scenarios come from the i18next test suite (MIT).
