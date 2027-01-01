@@ -25,6 +25,23 @@ class SmokeTest {
     }
 
     @Test
+    fun formatsWithTheLocaleDataOfAndroid() {
+        assertEquals(
+            listOf(
+                "1,234.6",
+                "€1,234.56",
+                "123,456%",
+                "November 14, 2023",
+                "November 14, 2023",
+                "22:13",
+                "in 1,234.56 days",
+                "Ana and Bia",
+            ),
+            Smoke.format(),
+        )
+    }
+
+    @Test
     fun loadsOverHttpAndKeepsACopy() {
         val server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
         // Answers every request with the same bundle, which has to be revalidated each time.
