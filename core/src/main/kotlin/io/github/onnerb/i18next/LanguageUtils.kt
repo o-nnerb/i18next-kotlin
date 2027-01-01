@@ -131,8 +131,14 @@ public class LanguageUtils(
         code: String?,
     ): List<String> =
         when (fallbacks) {
-            FallbackLanguages.None -> emptyList()
-            is FallbackLanguages.Languages -> fallbacks.codes
+            FallbackLanguages.None -> {
+                emptyList()
+            }
+
+            is FallbackLanguages.Languages -> {
+                fallbacks.codes
+            }
+
             is FallbackLanguages.PerLanguage -> {
                 val candidates =
                     if (code == null) {
