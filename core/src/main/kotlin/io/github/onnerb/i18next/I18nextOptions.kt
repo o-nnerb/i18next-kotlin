@@ -112,6 +112,7 @@ public class I18nextOptions {
 
     /** Reports keys that `t` could not find, to [missingKeyHandler] or the backend. */
     public var saveMissing: Boolean = false
+
     /** Which languages a missing key is reported for. */
     public var saveMissingTo: SaveMissingTo = SaveMissingTo.FALLBACK
 
@@ -135,6 +136,7 @@ public class I18nextOptions {
 
     /** Where missing bundles are loaded from. Without one, only [resources] are available. */
     public var backend: Backend? = null
+
     /** Limits of the [backend]. */
     public var backendOptions: BackendOptions = BackendOptions()
 
