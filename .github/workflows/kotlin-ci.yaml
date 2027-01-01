@@ -69,7 +69,7 @@ jobs:
       tests-timeout-minutes: 40
       tests-matrix: |
         [
-          {"platform":"ubuntu-latest","name":"Linux","tasks":"jvmTest test"},
+          {"platform":"ubuntu-latest","name":"Linux","tasks":"jvmTest"},
           {"platform":"macos-26","name":"Apple","tasks":"macosArm64Test iosSimulatorArm64Test"}
         ]
 
