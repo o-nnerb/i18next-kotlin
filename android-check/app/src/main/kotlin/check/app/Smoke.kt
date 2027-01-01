@@ -9,6 +9,7 @@ import io.github.onnerb.i18next.ResourceJson
 import io.github.onnerb.i18next.SystemLanguageDetector
 import io.github.onnerb.i18next.TranslationOptions
 import io.github.onnerb.i18next.http.HttpBackend
+import io.github.onnerb.i18next.icu.IcuMessageFormat
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
@@ -36,6 +37,27 @@ object Smoke {
             i18n.t("nested", name),
             i18n.languageUtils.format("iw-IL"),
         )
+    }
+
+    /** ICU messages, whose numbers and dates Android formats with its own ICU. */
+    fun formatMessages(): List<String> {
+        val messages =
+            ResourceJson.parse(
+                """{"files":"{n, plural, one {# file} other {# files}}","price":"{p, number, ::currency/EUR}",
+                    "share":"{s, number, percent}","code":"{p, number, ::currency/USD unit-width-short}",
+                    "day":"{d, date, long}","numeric":"{d, date, ::yMd}","time":"{d, time, ::Hm}",
+                    "month":"{d, date, ::LLLL}"}""",
+            )
+        val i18n =
+            I18next {
+                lng = "en-US"
+                messageFormat = IcuMessageFormat()
+                resources = mapOf("en-US" to mapOf("translation" to messages))
+            }
+        val date = "2023-11-14T12:30:00"
+        return listOf("files", "price", "share", "code", "day", "numeric", "time", "month").map {
+            i18n.t(it, "n" to 1500, "p" to 1234.5, "s" to 0.25, "d" to date).replace('\u00A0', ' ')
+        }
     }
 
     /** Loads from [url], then again once [stop] has taken the server away, from the copy kept in [cache]. */

@@ -40,6 +40,11 @@ kotlin {
     iosSimulatorArm64()
     macosArm64()
 
+    // The modules of this library share a few declarations.
+    compilerOptions {
+        optIn.add("io.github.onnerb.i18next.InternalI18nextApi")
+    }
+
     sourceSets {
         commonMain {
             kotlin.srcDir(generateTables)

@@ -107,6 +107,9 @@ public class I18nextOptions {
     /** Post-processors applied, in order, to every translation. */
     public var postProcess: List<String> = emptyList()
 
+    /** A message syntax of its own, such as ICU MessageFormat, in place of interpolation and nesting. */
+    public var messageFormat: MessageFormat? = null
+
     /** How variables and nested keys are written and replaced. */
     public var interpolation: InterpolationOptions = InterpolationOptions()
 
@@ -180,6 +183,7 @@ public class I18nextOptions {
         copy.formats = formats
         copy.postProcessors = postProcessors
         copy.postProcess = postProcess
+        copy.messageFormat = messageFormat
         copy.interpolation = interpolation.copy()
         copy.saveMissing = saveMissing
         copy.saveMissingTo = saveMissingTo

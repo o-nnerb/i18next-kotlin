@@ -10,6 +10,7 @@ on:
     paths:
       - 'core/**'
       - 'http/**'
+      - 'icu/**'
       - 'consumer-check/**'
       - 'consumer-check-kmp/**'
       - 'android-check/**'

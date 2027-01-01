@@ -9,4 +9,9 @@ class ConsumerTest {
     fun translates() {
         assertEquals("Oi, Ana", greet("Ana"))
     }
+
+    @Test
+    fun formatsIcuMessages() {
+        assertEquals("1,500 files", count(1500))
+    }
 }
