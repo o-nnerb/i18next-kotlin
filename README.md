@@ -3,8 +3,22 @@
 A Kotlin Multiplatform port of [i18next](https://github.com/i18next/i18next), and the sibling of
 [i18next-swift](https://github.com/o-nnerb/i18next-swift).
 
+## Installation
+
+From Maven Central:
+
+```kotlin
+dependencies {
+    implementation("io.github.o-nnerb:i18next-core:0.1.0")
+    // Optional: translations over HTTP, on the JVM and Android.
+    implementation("io.github.o-nnerb:i18next-http:0.1.0")
+}
+```
+
+In a multiplatform project, `i18next-core` goes in `commonMain` and `i18next-http` in `androidMain` or `jvmMain`.
+
 > [!NOTE]
-> Work in progress and not published yet.
+> Before 1.0, a new version may change the API.
 
 ## Usage
 
