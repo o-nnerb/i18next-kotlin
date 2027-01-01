@@ -15,7 +15,11 @@ if (!output) {
     process.exit(2);
 }
 
-function canon(tag) { try { return Intl.getCanonicalLocales(tag)[0]; } catch (e) { return null; } }
+// V8 hands a lone two-letter code back without looking it up (`bh`, `tw`). A private use tag, which changes nothing
+// else, makes it canonicalize every tag.
+function canon(tag) {
+    try { return Intl.getCanonicalLocales(tag + '-x-a')[0].slice(0, -'-x-a'.length); } catch (e) { return null; }
+}
 var alpha = 'abcdefghijklmnopqrstuvwxyz';
 var ALPHA = alpha.toUpperCase();
 var out = { languages: {}, regions: {}, regionByLanguage: {}, scripts: {}, signLanguages: {} };

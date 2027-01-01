@@ -70,5 +70,5 @@ jobs:
       - name: Compare what Node.js gives with the committed table (temporary)
         run: |
           aliases=core/src/main/resources/io/github/onnerb/i18next/bcp47-aliases.tsv
-          for version in "$(command -v node)"; do "$version" scripts/generate-bcp47-aliases.mjs "$aliases"; done
+          scripts/generate-bcp47-aliases.mjs "$aliases"
           git diff -U0 -- "$aliases"
