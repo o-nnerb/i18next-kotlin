@@ -13,6 +13,7 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.editorconfig'
+      - '.github/workflows/reusable-kotlin-ci.yaml'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
@@ -27,9 +28,10 @@ on:
       - 'gradle.properties'
       - '.editorconfig'
       - '.github/workflows/kotlin-ci.yaml'
+      - '.github/workflows/reusable-kotlin-ci.yaml'
   workflow_dispatch: {}
 
-# The jobs only read the repository. Set here too, since the shared workflow is taken from another repository.
+# The jobs only read the repository.
 permissions:
   contents: read
 
@@ -43,8 +45,7 @@ jobs:
   ci:
     name: "Kotlin CI"
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    # Move to @main once the shared workflow is merged.
-    uses: request-dl/.github/.github/workflows/kotlin-ci.yaml@kotlin-ci
+    uses: ./.github/workflows/reusable-kotlin-ci.yaml
     with:
       name: i18next-kotlin
       java-version: '21'
