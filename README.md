@@ -1,6 +1,6 @@
 # i18next-kotlin
 
-A Kotlin/JVM port of [i18next](https://github.com/i18next/i18next), and the sibling of
+A Kotlin Multiplatform port of [i18next](https://github.com/i18next/i18next), and the sibling of
 [i18next-swift](https://github.com/o-nnerb/i18next-swift).
 
 > [!NOTE]
@@ -30,13 +30,13 @@ val i18n =
     I18next {
         lng = "pt-BR"
         fallbackLng = FallbackLanguages.of("pt")
-        backend = FileSystemBackend(File("locales"))
+        backend = FileSystemBackend("locales")
     }
 i18n.initialize()
 i18n.changeLanguage("es-AR")
 ```
 
-Over HTTP, with the `http` module:
+Over HTTP, with the `http` module, on the JVM and Android:
 
 ```kotlin
 backend = HttpBackend("https://cdn.example.com/app", cacheDirectory = File(context.cacheDir, "i18n"))
@@ -53,18 +53,22 @@ read again by themselves: call `reloadResources()` to refresh them.
 - Core: `t()`, plurals and interpolation.
 - HTTP backend.
 
-Formatters and ICU come later. Kotlin Multiplatform is not a goal of this version.
+Formatters and ICU come later, as does the `http` module for iOS and macOS. There, write a `Backend` or use
+`FileSystemBackend` and `InMemoryBackend`.
 
 ## Modules
 
-| Module | Package |
-| --- | --- |
-| `core` | `io.github.onnerb.i18next` |
-| `http` | `io.github.onnerb.i18next.http` |
+| Module | Package | Targets |
+| --- | --- | --- |
+| `core` | `io.github.onnerb.i18next` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
+| `http` | `io.github.onnerb.i18next.http` | JVM (and Android) |
+
+Gradle picks the right artifact of each target. Maven users of `core` depend on `i18next-core-jvm`.
 
 ## Building
 
-Requires JDK 21.
+Requires JDK 21, and a Mac with Xcode for the Apple targets. The tests are `./gradlew jvmTest test` and
+`./gradlew macosArm64Test iosSimulatorArm64Test`.
 
 ## Checking on Android
 
@@ -79,12 +83,13 @@ android-check/run.sh emulator-5554
 
 ## Compatibility
 
-- Consumable from Kotlin 2.2.21 or newer.
+- Consumable from Kotlin 2.2.21 or newer, on every target. The library is built with that version, as Kotlin/Native
+  can't read what a newer one writes.
 - Java 11 bytecode. Android 8 (API 26) is the oldest Android target.
 - `compileSdk` 36 or newer.
 
-Dependencies have to be releases that Kotlin 2.2.21 can read. CI builds `consumer-check` with that version.
-To run it locally:
+Dependencies have to be releases that Kotlin 2.2.21 can read. CI builds `consumer-check` and
+`consumer-check-kmp` with that version. To run them locally:
 
 ```bash
 ./gradlew publishAllPublicationsToConsumerCheckRepository
@@ -92,6 +97,10 @@ To run it locally:
 
 ```bash
 ./gradlew -p consumer-check compileKotlin
+```
+
+```bash
+./gradlew -p consumer-check-kmp macosArm64Test iosSimulatorArm64Test
 ```
 
 ```bash

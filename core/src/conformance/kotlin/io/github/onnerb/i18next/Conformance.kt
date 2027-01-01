@@ -36,7 +36,7 @@ internal object Conformance {
         )
 
     val scenarios: List<Scenario> by lazy {
-        val text = checkNotNull(Conformance::class.java.getResource("/conformance/core.json")).readText()
+        val text = fixture("conformance/core.json")
         ResourceJson
             .parse(text)
             .jsonArray

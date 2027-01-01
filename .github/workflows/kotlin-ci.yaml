@@ -11,6 +11,7 @@ on:
       - 'core/**'
       - 'http/**'
       - 'consumer-check/**'
+      - 'consumer-check-kmp/**'
       - 'android-check/**'
       - 'gradle/**'
       - 'gradlew'
@@ -62,18 +63,30 @@ jobs:
       # Step 3 – Build
       enable-build: true
 
-      # Step 4 – Tests
+      # Step 4 – Tests: the JVM on Linux, iOS and macOS on a Mac
       enable-tests: true
+      tests-timeout-minutes: 40
+      tests-matrix: |
+        [
+          {"platform":"ubuntu-latest","name":"Linux","tasks":"jvmTest test"},
+          {"platform":"macos-26","name":"Apple","tasks":"macosArm64Test iosSimulatorArm64Test"}
+        ]
 
-      # Step 5 – A project on the oldest supported Kotlin, against the modules
+      # Step 5 – Projects on the oldest supported Kotlin, against the modules
       enable-consumer-check: true
-      consumer-check-name: 'Kotlin 2.2.21 consumer'
+      consumer-check-timeout-minutes: 40
+      consumer-check-matrix: |
+        [
+          {"name":"Kotlin 2.2.21 consumer","platform":"ubuntu-latest","directory":"consumer-check","tasks":"compileKotlin"},
+          {"name":"Kotlin 2.2.21 consumer (Apple)","platform":"macos-26","directory":"consumer-check-kmp","tasks":"jvmTest macosArm64Test iosSimulatorArm64Test linkDebugTestIosArm64"}
+        ]
 
       # The published modules and every i18next scenario on Android: the oldest supported one and the latest.
       enable-android-check: true
       android-api-levels: '[26, 36]'
 
       # Step 6 – Maven Central, only on version tags
+      publish-platform: macos-26
       enable-publish: ${{ github.ref_type == 'tag' }}
     secrets:
       MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}

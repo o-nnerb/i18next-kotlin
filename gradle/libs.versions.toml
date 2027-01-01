@@ -1,5 +1,6 @@
 [versions]
-kotlin = "2.5.0"
+# A newer Kotlin writes iOS libraries that kotlin-consumer can't read. The JVM has no such limit.
+kotlin = "2.2.21"
 # The oldest Kotlin that can consume the library (see consumer-check).
 kotlin-consumer = "2.2.21"
 # JUnit 6 needs Java 17, above the Java 11 the modules target.
@@ -36,6 +37,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 [plugins]
 android-application = { id = "com.android.application", version.ref = "android-plugin" }
 android-library = { id = "com.android.library", version.ref = "android-plugin" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }

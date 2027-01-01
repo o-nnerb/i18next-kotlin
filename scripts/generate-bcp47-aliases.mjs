@@ -5,7 +5,7 @@
 // Writes the language, region, script and sign-language aliases that `Intl.getCanonicalLocales` applies: the Unicode
 // CLDR alias data, as the ICU inside Node.js ships it. Taken from i18next-swift, which reads them from JavaScriptCore.
 //
-//   scripts/generate-bcp47-aliases.mjs core/src/main/resources/io/github/onnerb/i18next/bcp47-aliases.tsv
+//   scripts/generate-bcp47-aliases.mjs core/data/bcp47-aliases.tsv
 
 import { writeFileSync } from 'node:fs';
 

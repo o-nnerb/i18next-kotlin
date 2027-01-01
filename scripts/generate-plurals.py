@@ -5,8 +5,8 @@
     scripts/generate-plurals.py --plurals plurals.xml --ordinals ordinals.xml --version 49
 
 Writes:
-    core/src/main/resources/io/github/onnerb/i18next/cldr-plurals.tsv  the rules and their locales
-    core/src/test/resources/cldr-plural-samples.tsv                    CLDR's own samples, to check the rules against
+    core/data/cldr-plurals.tsv                       the rules and their locales
+    core/src/testData/cldr-plural-samples.tsv        CLDR's own samples, to check the rules against
 """
 
 import argparse
@@ -133,8 +133,8 @@ def main():
     ordinal = read_rules(ordinals_path, "ordinal")
 
     header = LICENSE.format(year=year, version=version)
-    write_rules(header, cardinal, ordinal, ROOT / "core/src/main/resources/io/github/onnerb/i18next/cldr-plurals.tsv")
-    write_samples(header, cardinal, ordinal, ROOT / "core/src/test/resources/cldr-plural-samples.tsv")
+    write_rules(header, cardinal, ordinal, ROOT / "core/data/cldr-plurals.tsv")
+    write_samples(header, cardinal, ordinal, ROOT / "core/src/testData/cldr-plural-samples.tsv")
 
 
 if __name__ == "__main__":
