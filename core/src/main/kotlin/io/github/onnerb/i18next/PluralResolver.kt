@@ -20,10 +20,13 @@ public enum class PluralCategory {
 /**
  * Resolves plural categories and the key suffixes used by i18next v4 JSON (`key_one`, `key_other`…), from the CLDR
  * rules.
+ *
+ * @property separator what goes between a key and its plural suffix.
  */
 public class PluralResolver(
     public val separator: String = "_",
 ) {
+    /** The plural category of [count] in [lng], with the ordinal rules when [ordinal] is set. */
     public fun category(
         count: Double,
         lng: String,

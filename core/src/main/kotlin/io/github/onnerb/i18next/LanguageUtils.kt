@@ -8,16 +8,21 @@ public sealed class FallbackLanguages {
     /** `fallbackLng: false`. */
     public data object None : FallbackLanguages()
 
+    /** The same [codes] for every language, tried in order. */
     public data class Languages(
+        /** The fallback languages. */
         val codes: List<String>,
     ) : FallbackLanguages()
 
     /** Per-language fallbacks. The `"default"` entry applies when nothing else matches. */
     public data class PerLanguage(
+        /** The fallback languages of each language. */
         val codes: Map<String, List<String>>,
     ) : FallbackLanguages()
 
+    /** Shorthands to build a [FallbackLanguages]. */
     public companion object {
+        /** [Languages] with the given [codes]. */
         public fun of(vararg codes: String): FallbackLanguages = Languages(codes.toList())
     }
 }
@@ -43,6 +48,9 @@ public enum class LanguageDirection {
 /**
  * Language code handling, following i18next's `LanguageUtils`.
  *
+ * @property fallbackLng the languages tried when a translation is missing.
+ * @property load which variants of the active language are resolved and loaded.
+ * @property lowerCaseLng formats language codes in lower case.
  * @property cleanCode null is i18next's "unset", which behaves like true when a code is canonicalized.
  * @property supportedLngs restricts the languages that are resolved and loaded. Null or empty allows everything.
  * @property nonExplicitSupportedLngs with [supportedLngs], accept `de-AT` when `de` is supported.
