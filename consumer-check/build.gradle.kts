@@ -5,7 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.jvm") version "2.2.21"
 }
 
-check(libs.versions.kotlin.consumer.get() == "2.2.21") {
+val kotlinConsumer: String =
+    libs.versions.kotlin.consumer
+        .get()
+check(kotlinConsumer == "2.2.21") {
     "The consumer plugin version differs from kotlin-consumer"
 }
 

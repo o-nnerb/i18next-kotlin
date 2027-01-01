@@ -14,7 +14,9 @@ allprojects {
 // The library is built with the latest Kotlin and stays consumable from Kotlin 2.2.21, on Java 11 bytecode.
 // It also has to run on Android 8 (API 26), so avoid JDK APIs that are missing there.
 subprojects {
-    val kotlinConsumer = rootProject.libs.versions.kotlin.consumer.get()
+    val kotlinConsumer =
+        rootProject.libs.versions.kotlin.consumer
+            .get()
 
     plugins.withId("org.jetbrains.kotlin.jvm") {
         configure<KotlinJvmProjectExtension> {
