@@ -3,7 +3,6 @@
 
 package io.github.onnerb.i18next
 
-/** Settings of an [I18next] instance, as i18next's `init` options. */
 /** Which languages `saveMissing` reports a key for. */
 public enum class SaveMissingTo {
     /** The fallback languages (the current one when there are none). */

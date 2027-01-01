@@ -307,8 +307,7 @@ public class I18next private constructor(
         return (languageUtils.hierarchy(code) + preloaded).distinct().filter { it != "cimode" && it != "dev" }
     }
 
-    private fun namespacesToLoad(): List<String> =
-        (synchronized(lock) { namespaces } + options.fallbackNS).distinct()
+    private fun namespacesToLoad(): List<String> = (synchronized(lock) { namespaces } + options.fallbackNS).distinct()
 
     // Namespaces.
 
