@@ -203,7 +203,8 @@ internal class Interpolator(
             var formatters = emptyList<String>()
             val keyEnd = formatterStart(content)
             if (keyEnd >= 0) {
-                formatters = content.substring(keyEnd).split(formatSeparator).map { it.trim() }.filter { it.isNotEmpty() }
+                val written = content.substring(keyEnd).split(formatSeparator)
+                formatters = written.map { it.trim() }.filter { it.isNotEmpty() }
                 content = content.substring(0, keyEnd)
             }
 

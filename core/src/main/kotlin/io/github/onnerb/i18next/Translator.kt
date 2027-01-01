@@ -233,7 +233,8 @@ internal class Translator(
             val separator = keySeparator(opt) ?: return done(container, resolved)
             val prefixKey = if (container is JsonArray) resolved.exactUsedKey ?: key else resolved.usedKey
             // A leaf led back to an object that is being translated: it keeps its text, as a missing one does.
-            val identity = listOf(resolved.usedLng.orEmpty(), resolved.usedNS.orEmpty(), prefixKey).joinToString("\u0000")
+            val parts = listOf(resolved.usedLng.orEmpty(), resolved.usedNS.orEmpty(), prefixKey)
+            val identity = parts.joinToString("\u0000")
             if (identity in state.openObjects) return done(JsonPrimitive(lastKey), resolved)
             val usedDefault = opt.hasDefaultValue && found?.isTruthy != true
             return Step.Open(

@@ -146,41 +146,96 @@ internal object InstanceCases {
         for ((name, value) in fields) {
             val primitive = value as? JsonPrimitive
             when (name) {
-                "lng" -> options = options.copy(lng = value.text)
-                "lngs" -> options = options.copy(lngs = strings(value))
-                "fallbackLng" -> options = options.copy(fallbackLng = fallbacks(value))
-                "keySeparator" -> options = options.copy(keySeparator = separatorSetting(value))
-                "nsSeparator" -> options = options.copy(nsSeparator = separatorSetting(value))
-                "ignoreJSONStructure" -> options = options.copy(ignoreJSONStructure = value.flag)
-                "returnObjects" -> options = options.copy(returnObjects = value.flag)
+                "lng" -> {
+                    options = options.copy(lng = value.text)
+                }
+
+                "lngs" -> {
+                    options = options.copy(lngs = strings(value))
+                }
+
+                "fallbackLng" -> {
+                    options = options.copy(fallbackLng = fallbacks(value))
+                }
+
+                "keySeparator" -> {
+                    options = options.copy(keySeparator = separatorSetting(value))
+                }
+
+                "nsSeparator" -> {
+                    options = options.copy(nsSeparator = separatorSetting(value))
+                }
+
+                "ignoreJSONStructure" -> {
+                    options = options.copy(ignoreJSONStructure = value.flag)
+                }
+
+                "returnObjects" -> {
+                    options = options.copy(returnObjects = value.flag)
+                }
+
                 "joinArrays" -> {
                     if (primitive?.isString == true) options = options.copy(joinArrays = value.text)
                     if (value == JsonPrimitive(false)) state = state.copy(joinArraysDisabled = true)
                 }
-                "returnDetails" -> Unit
-                "keyPrefix" -> options = options.copy(keyPrefix = value.text)
-                "missingInterpolationHandler" ->
+
+                "returnDetails" -> {
+                    Unit
+                }
+
+                "keyPrefix" -> {
+                    options = options.copy(keyPrefix = value.text)
+                }
+
+                "missingInterpolationHandler" -> {
                     options = options.copy(missingInterpolationHandler = missingHandler(value.text))
-                "skipInterpolation" -> options = options.copy(skipInterpolation = value.flag)
+                }
+
+                "skipInterpolation" -> {
+                    options = options.copy(skipInterpolation = value.flag)
+                }
+
                 // `''` is falsy in i18next, so it falls back to the instance's list.
-                "postProcess" -> if (value != JsonPrimitive("")) options = options.copy(postProcess = strings(value))
-                "ns" -> options = options.copy(ns = strings(value))
+                "postProcess" -> {
+                    if (value != JsonPrimitive("")) options = options.copy(postProcess = strings(value))
+                }
+
+                "ns" -> {
+                    options = options.copy(ns = strings(value))
+                }
+
                 // Only a number picks a plural; a text is just a variable.
-                "count" ->
+                "count" -> {
                     if (primitive != null && !primitive.isString) {
                         options = options.copy(count = primitive.double)
                     } else {
                         variables[name] = value
                     }
-                "ordinal" -> options = options.copy(ordinal = value.flag)
-                "context" -> options = options.copy(context = value.interpolationString())
-                "defaultValue" -> options = options.copy(defaultValue = value.stringOrNull)
-                "replace" -> variables.putAll(value.jsonObject)
-                "interpolation" ->
+                }
+
+                "ordinal" -> {
+                    options = options.copy(ordinal = value.flag)
+                }
+
+                "context" -> {
+                    options = options.copy(context = value.interpolationString())
+                }
+
+                "defaultValue" -> {
+                    options = options.copy(defaultValue = value.stringOrNull)
+                }
+
+                "replace" -> {
+                    variables.putAll(value.jsonObject)
+                }
+
+                "interpolation" -> {
                     for ((key, flag) in value.jsonObject) {
                         check(key == "escapeValue") { "unsupported call interpolation option $key" }
                         options = options.copy(escapeValue = flag.flag)
                     }
+                }
+
                 else -> {
                     check(name !in settings) { "unsupported option $name" }
                     if (name.startsWith("defaultValue_") && primitive?.isString == true) {
@@ -221,32 +276,50 @@ internal object InstanceCases {
 
     private fun objectHandler(name: String): ReturnedObjectHandler =
         when (name) {
-            "describe" ->
+            "describe" -> {
                 ReturnedObjectHandler { key, value, options ->
                     val count = (value as? JsonArray)?.size ?: (value as JsonObject).size
                     JsonPrimitive("object:$key:$count:${options.ns.orEmpty().joinToString(",")}")
                 }
-            "passthrough" -> ReturnedObjectHandler { _, value, _ -> value }
-            "firstOfArray" ->
+            }
+
+            "passthrough" -> {
+                ReturnedObjectHandler { _, value, _ -> value }
+            }
+
+            "firstOfArray" -> {
                 ReturnedObjectHandler { _, value, _ -> (value as? JsonArray)?.firstOrNull() ?: JsonNull }
-            else -> error("unsupported returnedObjectHandler $name")
+            }
+
+            else -> {
+                error("unsupported returnedObjectHandler $name")
+            }
         }
 
     fun fallbacks(value: JsonElement): FallbackLanguages =
         when (value) {
-            JsonNull -> FallbackLanguages.None
-            is JsonArray -> FallbackLanguages.Languages(value.texts)
-            is JsonObject -> FallbackLanguages.PerLanguage(value.mapValues { strings(it.value) })
-            is JsonPrimitive ->
+            JsonNull -> {
+                FallbackLanguages.None
+            }
+
+            is JsonArray -> {
+                FallbackLanguages.Languages(value.texts)
+            }
+
+            is JsonObject -> {
+                FallbackLanguages.PerLanguage(value.mapValues { strings(it.value) })
+            }
+
+            is JsonPrimitive -> {
                 if (value.isString) {
                     FallbackLanguages.of(value.content)
                 } else {
                     FallbackLanguages.None.also { check(!value.boolean) }
                 }
+            }
         }
 
-    private fun separator(value: JsonElement): String? =
-        if (value == JsonPrimitive(false)) null else value.text
+    private fun separator(value: JsonElement): String? = if (value == JsonPrimitive(false)) null else value.text
 
     private fun separatorSetting(value: JsonElement): SeparatorSetting =
         separator(value)?.let(SeparatorSetting::Custom) ?: SeparatorSetting.Disabled
