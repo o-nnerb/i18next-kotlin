@@ -604,7 +604,7 @@ jobs:
     needs: [header-validation, format-check, build, tests]
     if: |
       !cancelled() &&
-      inputs.enable-consumer-${{ matrix.directory }}-check &&
+      inputs.enable-consumer-check &&
       (needs.header-validation.result == 'success' || needs.header-validation.result == 'skipped') &&
       (needs.format-check.result == 'success' || needs.format-check.result == 'skipped') &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
