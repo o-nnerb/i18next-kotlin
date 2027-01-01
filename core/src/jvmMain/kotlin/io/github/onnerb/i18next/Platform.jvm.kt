@@ -25,7 +25,8 @@ internal actual fun <T : Any> weakly(value: T): () -> T? {
     return reference::get
 }
 
-internal actual fun systemLanguageTags(): List<String> = listOf(Locale.getDefault().toLanguageTag()).filter { it != "und" }
+internal actual fun systemLanguageTags(): List<String> =
+    listOf(Locale.getDefault().toLanguageTag()).filter { it != "und" }
 
 internal actual suspend fun readTextFile(path: String): String? =
     withContext(Dispatchers.IO) {

@@ -70,7 +70,10 @@ kotlin {
 // Native tests have no classpath: they read the test data from the disk. The simulator only takes the variables
 // that carry its prefix, and hands them over without it.
 tasks.withType<KotlinNativeTest>().configureEach {
-    val data = layout.projectDirectory.dir("src/testData").asFile.absolutePath
+    val data =
+        layout.projectDirectory
+            .dir("src/testData")
+            .asFile.absolutePath
     environment("FIXTURES", data)
     environment("SIMCTL_CHILD_FIXTURES", data)
 }
