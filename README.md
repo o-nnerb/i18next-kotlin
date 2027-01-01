@@ -47,3 +47,16 @@ To run it locally:
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Releasing
+
+Push a version tag without a `v` prefix, on a commit of `main`:
+
+```bash
+git tag -s 0.1.0 -m 0.1.0
+git push origin 0.1.0
+```
+
+The `Release` workflow builds, signs and uploads `i18next-core` and `i18next-http` to the Central Portal. Nothing is
+public until the deployment is published by hand at <https://central.sonatype.com/publishing/deployments>. A version
+published on Maven Central can't be changed or removed.
