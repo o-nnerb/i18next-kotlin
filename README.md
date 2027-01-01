@@ -63,5 +63,5 @@ published on Maven Central can't be changed or removed.
 
 ## Third-party data
 
-The BCP 47 aliases come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
+The plural rules and BCP 47 aliases come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
 scenarios come from the i18next test suite (MIT).

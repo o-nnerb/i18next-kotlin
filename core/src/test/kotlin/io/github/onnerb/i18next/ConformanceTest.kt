@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -94,6 +95,20 @@ class ConformanceTest {
             "dir" -> {
                 val code = (scenario.key as JsonPrimitive).contentOrNull ?: scenario.init["lng"]?.text
                 JsonPrimitive(utils.direction(code).name.lowercase())
+            }
+
+            "pluralSuffix" -> {
+                expectOnly(scenario.options, "count", "ordinal")
+                val suffix =
+                    PluralResolver().suffix(
+                        scenario.options
+                            .getValue("count")
+                            .jsonPrimitive
+                            .double,
+                        scenario.key.text,
+                        scenario.options["ordinal"]?.jsonPrimitive?.boolean ?: false,
+                    )
+                JsonPrimitive(suffix)
             }
 
             "getResource" -> {
@@ -206,6 +221,7 @@ class ConformanceTest {
                 "dir" to 31,
                 "getResource" to 24,
                 "getDataByLanguage" to 8,
+                "pluralSuffix" to 852,
             )
     }
 }
