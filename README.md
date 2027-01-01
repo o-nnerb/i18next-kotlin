@@ -4,7 +4,7 @@ A Kotlin/JVM port of [i18next](https://github.com/i18next/i18next), and the sibl
 [i18next-swift](https://github.com/o-nnerb/i18next-swift).
 
 > [!NOTE]
-> Work in progress and not published yet. The core behaves as i18next; the HTTP backend is still to come.
+> Work in progress and not published yet.
 
 ## Usage
 
@@ -32,6 +32,16 @@ val i18n =
 i18n.initialize()
 i18n.changeLanguage("es-AR")
 ```
+
+Over HTTP, with the `http` module:
+
+```kotlin
+backend = HttpBackend("https://cdn.example.com/app", cacheDirectory = File(context.cacheDir, "i18n"))
+```
+
+It asks for `locales/{{lng}}/{{ns}}.json` (see `loadPath`). Responses are cached as their headers allow, and the last
+copy is used when the server can't be reached. Bundles passed in `resources` with `partialBundledLanguages` are not
+read again by themselves: call `reloadResources()` to refresh them.
 
 `i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
 

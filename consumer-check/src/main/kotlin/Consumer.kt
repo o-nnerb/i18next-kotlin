@@ -4,14 +4,13 @@
 import io.github.onnerb.i18next.I18next
 import io.github.onnerb.i18next.InMemoryBackend
 import io.github.onnerb.i18next.LanguageUtils
-import io.github.onnerb.i18next.Library
 import io.github.onnerb.i18next.PluralResolver
 import io.github.onnerb.i18next.ResourceJson
 import io.github.onnerb.i18next.ResourceStore
 import io.github.onnerb.i18next.TranslationOptions
-import io.github.onnerb.i18next.http.HttpModule
+import io.github.onnerb.i18next.http.HttpBackend
 
-fun names(): List<String> = listOf(Library.NAME, HttpModule.NAME)
+fun http(): I18next = I18next { backend = HttpBackend("https://example.com/i18n") }
 
 fun lookUp(): Any? {
     val store = ResourceStore()
