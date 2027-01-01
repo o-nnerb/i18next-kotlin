@@ -56,7 +56,7 @@ to `build/dokka/html` of each module, and releases ship it in the javadoc jar.
 ## Data updates
 
 The `Update CLDR data` workflow runs monthly and opens a pull request when a new CLDR release changes the plural rules
-or their samples, or when the ICU of the macOS runner gives different BCP 47 aliases.
+or their samples, or when the CLDR inside Node.js gives different BCP 47 aliases.
 
 ## Releasing
 
