@@ -13,6 +13,11 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// The scenario runner is also compiled by android-check, which runs it on a device.
+kotlin.sourceSets.test {
+    kotlin.srcDir("src/conformance/kotlin")
+}
+
 tasks.test {
     useJUnitPlatform()
 }

@@ -39,7 +39,7 @@ internal object Bcp47 {
         val regionByLanguage = HashMap<String, HashMap<String, String>>()
 
         init {
-            val stream = checkNotNull(Bcp47::class.java.getResourceAsStream("bcp47-aliases.tsv"))
+            val stream = checkNotNull(Bcp47::class.java.getResourceAsStream("$RESOURCES/bcp47-aliases.tsv"))
             stream.bufferedReader().useLines { lines ->
                 for (line in lines) {
                     if (line.startsWith("#")) continue

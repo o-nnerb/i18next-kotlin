@@ -98,7 +98,7 @@ internal object CldrPlurals {
     // One rule set per line: type, locales, then a `category:condition` for each category but `other`.
     private fun load(): Map<String, Map<String, List<Rule>>> {
         val result = mapOf("cardinal" to HashMap<String, List<Rule>>(), "ordinal" to HashMap())
-        val stream = checkNotNull(CldrPlurals::class.java.getResourceAsStream("cldr-plurals.tsv"))
+        val stream = checkNotNull(CldrPlurals::class.java.getResourceAsStream("$RESOURCES/cldr-plurals.tsv"))
         stream.bufferedReader().useLines { lines ->
             for (line in lines) {
                 if (line.startsWith("#")) continue
