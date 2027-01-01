@@ -3,6 +3,7 @@
 
 import io.github.onnerb.i18next.I18next
 import io.github.onnerb.i18next.ResourceJson
+import io.github.onnerb.i18next.formatters.BuiltInFormats
 
 fun greet(name: String): String {
     val i18n =
@@ -12,3 +13,9 @@ fun greet(name: String): String {
         }
     return i18n.t("hi", "name" to name)
 }
+
+fun formatted(): String =
+    I18next {
+        lng = "en-US"
+        formats = BuiltInFormats.all
+    }.t("total", "amount" to 5, "defaultValue" to "{{amount, currency(USD)}}")

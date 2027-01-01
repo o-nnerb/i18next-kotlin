@@ -10,12 +10,14 @@ From Maven Central:
 ```kotlin
 dependencies {
     implementation("io.github.o-nnerb:i18next-core:0.1.0")
+    // Optional: number, currency, datetime, relativetime and list formatters.
+    implementation("io.github.o-nnerb:i18next-formatters:0.1.0")
     // Optional: translations over HTTP, on the JVM and Android.
     implementation("io.github.o-nnerb:i18next-http:0.1.0")
 }
 ```
 
-In a multiplatform project, `i18next-core` goes in `commonMain` and `i18next-http` in `androidMain` or `jvmMain`.
+In a multiplatform project, `i18next-core` and `i18next-formatters` go in `commonMain` and `i18next-http` in `androidMain` or `jvmMain`.
 
 > [!NOTE]
 > Before 1.0, a new version may change the API.
@@ -60,14 +62,47 @@ It asks for `locales/{{lng}}/{{ns}}.json` (see `loadPath`). Responses are cached
 copy is used when the server can't be reached. Bundles passed in `resources` with `partialBundledLanguages` are not
 read again by themselves: call `reloadResources()` to refresh them.
 
+## Formatters
+
+With the `formatters` module, templates can use i18next's built-in formatters:
+
+```kotlin
+val i18n =
+    I18next {
+        lng = "pt-BR"
+        formats = BuiltInFormats.all // or i18n.addBuiltInFormats() on an existing instance
+        resources = mapOf("pt-BR" to mapOf("translation" to ResourceJson.parse("""{"total":"{{v, currency(BRL)}}"}""")))
+    }
+
+i18n.t("total", "v" to 1234.5) // "R$ 1.234,50"
+```
+
+They use each platform's own formatting: `java.text` and `java.time` on the JVM and Android, Foundation on iOS and
+macOS. So the texts can differ a little between platforms and system versions (spaces, symbols, punctuation), and not
+everything `Intl` does is available everywhere. What isn't leaves the value as it was:
+
+| | JVM and Android | iOS and macOS |
+| --- | --- | --- |
+| `number`, `currency` | yes | yes |
+| `notation: scientific` and `engineering` | plain numbers | plain numbers |
+| `notation: compact`, `currencyDisplay: narrowSymbol` | no | no |
+| `style: unit`, `currencyDisplay: name`, `currencySign: accounting` | no | yes |
+| `datetime` with `dateStyle` and `timeStyle` | yes | yes |
+| `datetime` with fields (`month: long`, `hour: numeric`, …) | Android, or JDK 19 and newer | yes |
+| `relativetime` | no | whole numbers, no quarters |
+| `list` | no | conjunction, long |
+
+On the JVM and Android, a formatter of your own registered with the same name fills a gap.
+
 `i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
 
 ## Scope of the first version
 
 - Core: `t()`, plurals and interpolation.
 - HTTP backend.
+- Built-in formatters.
 
-Formatters and ICU come later, as does the `http` module for iOS and macOS. There, write a `Backend` or use
+ICU comes later, as does the `http` module for iOS and macOS. There, write a `Backend` or use
 `FileSystemBackend` and `InMemoryBackend`.
 
 ## Modules
@@ -75,9 +110,10 @@ Formatters and ICU come later, as does the `http` module for iOS and macOS. Ther
 | Module | Package | Targets |
 | --- | --- | --- |
 | `core` | `io.github.onnerb.i18next` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
+| `formatters` | `io.github.onnerb.i18next.formatters` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 | `http` | `io.github.onnerb.i18next.http` | JVM (and Android) |
 
-Gradle picks the right artifact of each target. Maven users of `core` depend on `i18next-core-jvm`.
+Gradle picks the right artifact of each target. Maven users of `core` and `formatters` depend on `i18next-core-jvm` and `i18next-formatters-jvm`.
 
 ## Building
 
@@ -144,7 +180,7 @@ git tag -s 0.1.0 -m 0.1.0
 git push origin 0.1.0
 ```
 
-The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core` and `i18next-http` to the Central Portal. Nothing is
+The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core`, `i18next-formatters` and `i18next-http` to the Central Portal. Nothing is
 public until the deployment is published by hand at <https://central.sonatype.com/publishing/deployments>. A version
 published on Maven Central can't be changed or removed.
 
