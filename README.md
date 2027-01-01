@@ -4,7 +4,21 @@ A Kotlin/JVM port of [i18next](https://github.com/i18next/i18next), and the sibl
 [i18next-swift](https://github.com/o-nnerb/i18next-swift).
 
 > [!NOTE]
-> This is a skeleton. No library feature exists yet and nothing is published.
+> Work in progress and not published yet. Translating from resources held in memory works; changing language, events
+> and loading from a backend are still to come.
+
+## Usage
+
+```kotlin
+val i18n =
+    I18next {
+        lng = "es-AR"
+        fallbackLng = FallbackLanguages.of("pt")
+        resources = mapOf("pt" to mapOf("translation" to ResourceJson.parse("""{"item_other":"{{count}} itens"}""")))
+    }
+
+i18n.t("item", TranslationOptions(count = 3)) // "3 itens"
+```
 
 ## Scope of the first version
 

@@ -25,17 +25,6 @@ import kotlin.test.assertNotEquals
  * gave) against this port. Only the kinds of the phases ported so far run.
  */
 class ConformanceTest {
-    private class Scenario(
-        val fields: JsonObject,
-    ) {
-        val id = fields.getValue("id").jsonPrimitive.content
-        val kind = fields.getValue("kind").jsonPrimitive.content
-        val init = fields["init"]?.jsonObject ?: JsonObject(emptyMap())
-        val key = fields["key"] ?: JsonNull
-        val options = fields["options"]?.jsonObject ?: JsonObject(emptyMap())
-        val expected = fields["expected"] ?: JsonNull
-    }
-
     private val scenarios: List<Scenario> by lazy {
         val text = checkNotNull(javaClass.getResource("/conformance/core.json")).readText()
         ResourceJson
@@ -50,6 +39,8 @@ class ConformanceTest {
         mapOf(
             "languageUtils/formatCode#11" to
                 "JavaScriptCore's ICU rejects the tag and i18next keeps it; the CLDR registers `sgn-BE-FR` as `sfb`",
+            "translate/arrayOfKeys#11" to
+                "i18next returns undefined for an empty array of keys; here `t` always returns a text",
         )
 
     @Test
@@ -71,7 +62,7 @@ class ConformanceTest {
         }
 
     private fun run(scenario: Scenario): JsonElement {
-        val utils = languageUtils(scenario.init)
+        val utils by lazy { languageUtils(scenario.init) }
         return when (scenario.kind) {
             "formatCode" -> {
                 JsonPrimitive(utils.format(scenario.key.text))
@@ -87,7 +78,7 @@ class ConformanceTest {
 
             "resolveHierarchy" -> {
                 expectOnly(scenario.options, "fallbackLng")
-                val fallback = scenario.options["fallbackLng"]?.let(::fallbacks) ?: utils.fallbackLng
+                val fallback = scenario.options["fallbackLng"]?.let(InstanceCases::fallbacks) ?: utils.fallbackLng
                 JsonArray(utils.hierarchy(scenario.key.text, fallback).map(::JsonPrimitive))
             }
 
@@ -109,6 +100,18 @@ class ConformanceTest {
                         scenario.options["ordinal"]?.jsonPrimitive?.boolean ?: false,
                     )
                 JsonPrimitive(suffix)
+            }
+
+            "t" -> {
+                InstanceCases.translate(scenario)
+            }
+
+            "exists" -> {
+                InstanceCases.exists(scenario)
+            }
+
+            "fixedT" -> {
+                InstanceCases.fixedT(scenario)
             }
 
             "getResource" -> {
@@ -163,7 +166,7 @@ class ConformanceTest {
             "lng",
         )
         return LanguageUtils(
-            fallbackLng = init["fallbackLng"]?.let(::fallbacks) ?: FallbackLanguages.None,
+            fallbackLng = init["fallbackLng"]?.let(InstanceCases::fallbacks) ?: FallbackLanguages.None,
             load =
                 when (val load = init["load"]?.text) {
                     null, "all" -> LoadStrategy.ALL
@@ -179,37 +182,12 @@ class ConformanceTest {
         )
     }
 
-    private fun fallbacks(value: JsonElement): FallbackLanguages =
-        when (value) {
-            is JsonArray -> {
-                FallbackLanguages.Languages(value.texts)
-            }
-
-            is JsonObject -> {
-                FallbackLanguages.PerLanguage(value.mapValues { it.value.texts })
-            }
-
-            is JsonPrimitive -> {
-                if (value.isString) {
-                    FallbackLanguages.of(value.content)
-                } else {
-                    FallbackLanguages.None.also { check(!value.boolean) }
-                }
-            }
-        }
-
     private fun expectOnly(
         fields: JsonObject,
         vararg names: String,
     ) {
         check(fields.keys.all { it in names }) { "unsupported options ${fields.keys - names.toSet()}" }
     }
-
-    private val JsonElement.text: String
-        get() = jsonPrimitive.also { check(it.isString) }.content
-
-    private val JsonElement.texts: List<String>
-        get() = jsonArray.map { it.text }
 
     private companion object {
         val COUNTS =
@@ -222,6 +200,34 @@ class ConformanceTest {
                 "getResource" to 24,
                 "getDataByLanguage" to 8,
                 "pluralSuffix" to 852,
+                "t" to 651,
+                "exists" to 19,
+                "fixedT" to 24,
             )
     }
 }
+
+internal class Scenario(
+    fields: JsonObject,
+) {
+    val id = fields.getValue("id").jsonPrimitive.content
+    val kind = fields.getValue("kind").jsonPrimitive.content
+    val init = fields["init"]?.jsonObject ?: JsonObject(emptyMap())
+    val key = fields["key"] ?: JsonNull
+    val options = fields["options"]?.jsonObject ?: JsonObject(emptyMap())
+    private val recorded = fields["expected"] ?: JsonNull
+
+    /** `t` returns a text here, where JavaScript returns the number or boolean a resource holds. */
+    val expected: JsonElement =
+        if (kind == "t" && recorded is JsonPrimitive && !recorded.isString && recorded != JsonNull) {
+            JsonPrimitive(recorded.content)
+        } else {
+            recorded
+        }
+}
+
+internal val JsonElement.text: String
+    get() = jsonPrimitive.also { check(it.isString) }.content
+
+internal val JsonElement.texts: List<String>
+    get() = jsonArray.map { it.text }
