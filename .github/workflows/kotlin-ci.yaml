@@ -18,6 +18,7 @@ on:
       - 'gradle.properties'
       - '.editorconfig'
       - '.github/workflows/reusable-kotlin-ci.yaml'
+      - '.github/workflows/kotlin-ci.yaml'
   # No `paths` filter here: the checks of this workflow are required, and a skipped one would block the pull request.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

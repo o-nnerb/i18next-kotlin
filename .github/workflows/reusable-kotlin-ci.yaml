@@ -357,12 +357,25 @@ jobs:
       - name: ⬇️ Get Sources
         uses: actions/checkout@v7.0.1
 
-      # Also checks the checksum of the Gradle wrapper jar. The `basic` cache
-      # is the open-source one: the default is a commercial library.
+      # Also checks the checksum of the Gradle wrapper jar. Its own cache is off:
+      # the `basic` one has a single key for all jobs, so only the first job to
+      # finish saves, without what the others download.
       - name: 🐘 Setup Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-provider: basic
+          # The steps below cache Gradle User Home, with one key for each job.
+          cache-disabled: true
+
+      - name: 📦 Restore Gradle Cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-build-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-build-
 
       - name: 🛠️ Build
         env:
@@ -371,6 +384,31 @@ jobs:
         run: |
           read -r -a tasks <<< "$GRADLE_TASKS $GRADLE_DEBUG"
           ./gradlew "${tasks[@]}"
+
+      - name: 📊 Gradle Cache Summary
+        if: success()
+        shell: bash
+        env:
+          MATCHED_KEY: ${{ steps.gradle-cache.outputs.cache-matched-key }}
+        run: |
+          # No daemon may be writing to the directory while it is saved.
+          ./gradlew --stop
+          SIZE="$(du -sm "$HOME/.gradle/caches" | cut -f1)"
+          echo "Gradle cache: restored key ${MATCHED_KEY:-none}; ${SIZE} MB after the job." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only the default branch writes the cache. Anything saved elsewhere is
+      # visible to that ref alone and uses up the repository's 10 GB.
+      - name: 💾 Save Gradle Cache
+        if: >-
+          success() &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── STEP 4 ──────────────────────────────────────────────────
   tests:
@@ -404,7 +442,19 @@ jobs:
       - name: 🐘 Setup Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-provider: basic
+          # The steps below cache Gradle User Home, with one key for each job.
+          cache-disabled: true
+
+      - name: 📦 Restore Gradle Cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-tests-${{ matrix.name }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-tests-${{ matrix.name }}-
 
       - name: ⚒️ Test Package
         # bash on every OS: the script below is not PowerShell.
@@ -423,6 +473,31 @@ jobs:
         with:
           name: test-reports-${{ matrix.name }}
           path: '**/build/reports/tests/'
+
+      - name: 📊 Gradle Cache Summary
+        if: success()
+        shell: bash
+        env:
+          MATCHED_KEY: ${{ steps.gradle-cache.outputs.cache-matched-key }}
+        run: |
+          # No daemon may be writing to the directory while it is saved.
+          ./gradlew --stop
+          SIZE="$(du -sm "$HOME/.gradle/caches" | cut -f1)"
+          echo "Gradle cache: restored key ${MATCHED_KEY:-none}; ${SIZE} MB after the job." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only the default branch writes the cache. Anything saved elsewhere is
+      # visible to that ref alone and uses up the repository's 10 GB.
+      - name: 💾 Save Gradle Cache
+        if: >-
+          success() &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── STEP 5 ──────────────────────────────────────────────────
   consumer-check:
@@ -450,7 +525,19 @@ jobs:
       - name: 🐘 Setup Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-provider: basic
+          # The steps below cache Gradle User Home, with one key for each job.
+          cache-disabled: true
+
+      - name: 📦 Restore Gradle Cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-consumer-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-consumer-
 
       - name: 📦 Publish to the local repository
         env:
@@ -461,6 +548,31 @@ jobs:
         env:
           CONSUMER_DIRECTORY: ${{ inputs.consumer-check-directory }}
         run: ./gradlew -p "$CONSUMER_DIRECTORY" compileKotlin
+
+      - name: 📊 Gradle Cache Summary
+        if: success()
+        shell: bash
+        env:
+          MATCHED_KEY: ${{ steps.gradle-cache.outputs.cache-matched-key }}
+        run: |
+          # No daemon may be writing to the directory while it is saved.
+          ./gradlew --stop
+          SIZE="$(du -sm "$HOME/.gradle/caches" | cut -f1)"
+          echo "Gradle cache: restored key ${MATCHED_KEY:-none}; ${SIZE} MB after the job." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only the default branch writes the cache. Anything saved elsewhere is
+      # visible to that ref alone and uses up the repository's 10 GB.
+      - name: 💾 Save Gradle Cache
+        if: >-
+          success() &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   # ── STEP 6 ──────────────────────────────────────────────────
   publish:
@@ -504,7 +616,19 @@ jobs:
       - name: 🐘 Setup Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-provider: basic
+          # The steps below cache Gradle User Home, with one key for each job.
+          cache-disabled: true
+
+      - name: 📦 Restore Gradle Cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-consumer-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-consumer-
 
       - name: 🚀 Sign and upload
         env:
