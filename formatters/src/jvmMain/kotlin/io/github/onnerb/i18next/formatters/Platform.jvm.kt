@@ -171,18 +171,3 @@ internal actual fun exponentSymbol(language: String?): String {
     val one = format.format(1L)
     return one.substring(1, one.length - 1)
 }
-
-internal actual fun platformList(
-    items: List<String>,
-    type: String,
-    width: String,
-    language: String?,
-): String = fail("lists are not supported on the JVM and Android")
-
-internal actual fun platformRelativeTime(
-    amount: Double,
-    unit: String,
-    named: Boolean,
-    width: String,
-    language: String?,
-): String = fail("relative times are not supported on the JVM and Android")

@@ -3,8 +3,6 @@
 
 package io.github.onnerb.i18next.formatters
 
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -14,8 +12,6 @@ class JvmFormatsTest {
         assertEquals("3", format("number(style: unit; unit: kilometer)", 3))
         assertEquals("3", format("number(style: currency; currency: USD; currencyDisplay: name)", 3))
         assertEquals("3", format("number(style: currency; currency: USD; currencySign: accounting)", 3))
-        assertEquals("-3", format("relativetime(day)", -3))
-        assertEquals("a,b", format("list", JsonArray(listOf(JsonPrimitive("a"), JsonPrimitive("b")))))
     }
 
     @Test

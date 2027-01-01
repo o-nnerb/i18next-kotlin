@@ -34,7 +34,8 @@ class SmokeTest {
                 "November 14, 2023",
                 "November 14, 2023",
                 "22:13",
-                "1234.56",
+                "in 1,234.56 days",
+                "Ana and Bia",
             ),
             Smoke.format(),
         )

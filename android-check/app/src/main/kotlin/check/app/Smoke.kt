@@ -11,6 +11,7 @@ import io.github.onnerb.i18next.TranslationOptions
 import io.github.onnerb.i18next.formatters.BuiltInFormats
 import io.github.onnerb.i18next.http.HttpBackend
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
@@ -50,13 +51,19 @@ object Smoke {
                 "{{when, datetime(year: numeric; month: long; day: numeric; timeZone: UTC)}}",
                 "{{when, datetime(hour: 2-digit; minute: 2-digit; hourCycle: h23; timeZone: UTC)}}",
                 "{{v, relativetime(day)}}",
+                "{{names, list}}",
             )
         val i18n =
             I18next {
                 lng = "en-US"
                 formats = BuiltInFormats.all
             }
-        val values = mapOf("v" to JsonPrimitive(1234.56), "when" to JsonPrimitive(1_700_000_000_000))
+        val values =
+            mapOf(
+                "v" to JsonPrimitive(1234.56),
+                "when" to JsonPrimitive(1_700_000_000_000),
+                "names" to JsonArray(listOf(JsonPrimitive("Ana"), JsonPrimitive("Bia"))),
+            )
         return templates.map { i18n.t("missing", TranslationOptions(variables = values, defaultValue = it)) }
     }
 

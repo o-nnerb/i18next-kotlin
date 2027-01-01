@@ -77,9 +77,12 @@ val i18n =
 i18n.t("total", "v" to 1234.5) // "R$ 1.234,50"
 ```
 
-They use each platform's own formatting: `java.text` and `java.time` on the JVM and Android, Foundation on iOS and
-macOS. So the texts can differ a little between platforms and system versions (spaces, symbols, punctuation), and not
-everything `Intl` does is available everywhere. What isn't leaves the value as it was:
+Numbers and dates are written by each platform: `java.text` and `java.time` on the JVM and Android, Foundation on iOS
+and macOS. So those texts can differ a little between platforms and system versions (spaces, symbols, punctuation), and
+not everything `Intl` does is available everywhere. Relative times and lists come from Unicode CLDR tables in the
+library, so they read the same everywhere (the number inside a relative time is the platform's).
+
+What can't be done leaves the value as it was:
 
 | | JVM and Android | iOS and macOS |
 | --- | --- | --- |
@@ -89,8 +92,7 @@ everything `Intl` does is available everywhere. What isn't leaves the value as i
 | `style: unit`, `currencyDisplay: name`, `currencySign: accounting` | no | yes |
 | `datetime` with `dateStyle` and `timeStyle` | yes | yes |
 | `datetime` with fields (`month: long`, `hour: numeric`, …) | Android, or JDK 19 and newer | yes |
-| `relativetime` | no | whole numbers, no quarters |
-| `list` | no | conjunction, long |
+| `relativetime`, `list` | yes | yes |
 
 On the JVM and Android, a formatter of your own registered with the same name fills a gap.
 
@@ -169,7 +171,8 @@ to `build/dokka/html` of each module, and releases ship it in the javadoc jar.
 ## Data updates
 
 The `Update CLDR data` workflow runs monthly and opens a pull request when a new CLDR release changes the plural rules
-or their samples, or when the CLDR inside Node.js gives different BCP 47 aliases.
+or their samples, or when the CLDR inside Node.js gives different BCP 47 aliases, relative times or list patterns
+(`scripts/generate-formatter-data.js`).
 
 ## Releasing
 
@@ -186,5 +189,5 @@ published on Maven Central can't be changed or removed.
 
 ## Third-party data
 
-The plural rules and BCP 47 aliases come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
+The plural rules, BCP 47 aliases, relative times and list patterns come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
 scenarios come from the i18next test suite (MIT).

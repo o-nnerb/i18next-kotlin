@@ -13,7 +13,6 @@ import platform.Foundation.NSDateFormatterLongStyle
 import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDateFormatterShortStyle
-import platform.Foundation.NSListFormatter
 import platform.Foundation.NSLocale
 import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
@@ -31,12 +30,6 @@ import platform.Foundation.NSNumberFormatterRoundHalfEven
 import platform.Foundation.NSNumberFormatterRoundHalfUp
 import platform.Foundation.NSNumberFormatterRoundUp
 import platform.Foundation.NSNumberFormatterScientificStyle
-import platform.Foundation.NSRelativeDateTimeFormatter
-import platform.Foundation.NSRelativeDateTimeFormatterStyleNamed
-import platform.Foundation.NSRelativeDateTimeFormatterStyleNumeric
-import platform.Foundation.NSRelativeDateTimeFormatterUnitsStyleAbbreviated
-import platform.Foundation.NSRelativeDateTimeFormatterUnitsStyleFull
-import platform.Foundation.NSRelativeDateTimeFormatterUnitsStyleShort
 import platform.Foundation.NSTimeZone
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
@@ -134,53 +127,6 @@ internal actual fun exponentSymbol(language: String?): String {
     formatter.locale = localeOf(language)
     formatter.numberStyle = NSNumberFormatterScientificStyle
     return formatter.exponentSymbol
-}
-
-internal actual fun platformList(
-    items: List<String>,
-    type: String,
-    width: String,
-    language: String?,
-): String {
-    // `NSListFormatter` only joins with "and", in full.
-    if (type != "conjunction" || width != "long") fail("only conjunction lists in the long style are supported")
-    val formatter = NSListFormatter()
-    formatter.locale = localeOf(language)
-    return formatter.stringFromItems(items) ?: fail("can't format the list")
-}
-
-internal actual fun platformRelativeTime(
-    amount: Double,
-    unit: String,
-    named: Boolean,
-    width: String,
-    language: String?,
-): String {
-    // `NSDateComponents` holds whole numbers, and far past any date is still safe to add up.
-    if (amount % 1.0 != 0.0 || abs(amount) > 1e15) fail("relative times must be whole numbers")
-    val components = NSDateComponents()
-    val whole = amount.toLong()
-    when (unit) {
-        "second" -> components.second = whole
-        "minute" -> components.minute = whole
-        "hour" -> components.hour = whole
-        "day" -> components.day = whole
-        "week" -> components.weekOfMonth = whole
-        "month" -> components.month = whole
-        "year" -> components.year = whole
-        else -> fail("$unit is not supported")
-    }
-    val formatter = NSRelativeDateTimeFormatter()
-    formatter.locale = localeOf(language)
-    formatter.dateTimeStyle =
-        if (named) NSRelativeDateTimeFormatterStyleNamed else NSRelativeDateTimeFormatterStyleNumeric
-    formatter.unitsStyle =
-        when (width) {
-            "short" -> NSRelativeDateTimeFormatterUnitsStyleShort
-            "narrow" -> NSRelativeDateTimeFormatterUnitsStyleAbbreviated
-            else -> NSRelativeDateTimeFormatterUnitsStyleFull
-        }
-    return formatter.localizedStringFromDateComponents(components)
 }
 
 internal actual fun platformDateTime(

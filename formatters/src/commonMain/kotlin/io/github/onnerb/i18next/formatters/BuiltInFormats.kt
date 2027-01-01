@@ -7,16 +7,17 @@ import io.github.onnerb.i18next.Format
 import io.github.onnerb.i18next.I18next
 
 /**
- * The formatters i18next ships: `number`, `currency`, `datetime`, `relativetime` and `list`, backed by what each
- * platform has: `java.text` and `java.time` on the JVM and Android, Foundation on iOS and macOS.
+ * The formatters i18next ships: `number`, `currency`, `datetime`, `relativetime` and `list`. Numbers and dates are
+ * written by each platform: `java.text` and `java.time` on the JVM and Android, Foundation on iOS and macOS. Relative
+ * times and lists come from Unicode CLDR tables in the library, so they read the same everywhere.
  *
  * Use them in a template as `{{value, number(minimumFractionDigits: 2)}}`, `{{price, currency(EUR)}}`,
  * `{{when, datetime(dateStyle: long)}}`, `{{days, relativetime(day)}}` or `{{names, list}}`. Options come from the
  * template, from the variables of the call and from a per-variable `formatParams` entry, the last winning.
  *
  * A formatter that can't do what it is asked, because the value or an option is invalid or the platform has no way
- * to do it, leaves the value as it was. The texts themselves come from each system's locale data, so they can differ
- * a little between platforms and versions (spaces, symbols, punctuation).
+ * to do it, leaves the value as it was. Numbers and dates come from each system's locale data, so they can differ a
+ * little between platforms and versions (spaces, symbols, punctuation); so can the number inside a relative time.
  *
  * | | JVM and Android | iOS and macOS |
  * | --- | --- | --- |
@@ -26,8 +27,7 @@ import io.github.onnerb.i18next.I18next
  * | `style: unit`, `currencyDisplay: name`, `currencySign: accounting` | no | yes |
  * | `datetime` with `dateStyle` and `timeStyle` | yes | yes |
  * | `datetime` with fields (`month: long`, `hour: numeric`, …) | Android, or JDK 19 and newer | yes |
- * | `relativetime` | no | whole numbers, no quarters |
- * | `list` | no | conjunction, long |
+ * | `relativetime`, `list` | yes | yes |
  *
  * ```kotlin
  * val i18n = I18next { formats = BuiltInFormats.all }
