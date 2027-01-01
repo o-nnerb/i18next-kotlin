@@ -13,12 +13,28 @@ class Bcp47Test {
     fun `applies the CLDR aliases`() {
         val expected =
             mapOf(
-                "sgn-BE-FR" to "sfb", "sgn-be-nl" to "vgt", "sgn-CH-DE" to "sgg", "sgn-US" to "ase",
-                "sgn-GB" to "bfi", "sgn-UK" to "bfi", "sgn-Latn-US" to "ase-Latn", "iw-IL" to "he-IL",
-                "tl" to "fil", "eng-GB" to "en-GB", "sh-BA" to "sr-Latn-BA", "cnr" to "sr-ME", "ru-SU" to "ru-RU",
-                "ka-SU" to "ka-GE", "en-840" to "en-US", "en-Qaai" to "en-Zinh", "zh-hakka" to "hak",
-                "zh-guoyu" to "zh", "ja-Latn-hepburn-heploc" to "ja-Latn-alalc97", "de-x-custom" to "de-x-custom",
-                "en-u-nu-latn" to "en-u-nu-latn", "tlh" to "tlh",
+                "sgn-BE-FR" to "sfb",
+                "sgn-be-nl" to "vgt",
+                "sgn-CH-DE" to "sgg",
+                "sgn-US" to "ase",
+                "sgn-GB" to "bfi",
+                "sgn-UK" to "bfi",
+                "sgn-Latn-US" to "ase-Latn",
+                "iw-IL" to "he-IL",
+                "tl" to "fil",
+                "eng-GB" to "en-GB",
+                "sh-BA" to "sr-Latn-BA",
+                "cnr" to "sr-ME",
+                "ru-SU" to "ru-RU",
+                "ka-SU" to "ka-GE",
+                "en-840" to "en-US",
+                "en-Qaai" to "en-Zinh",
+                "zh-hakka" to "hak",
+                "zh-guoyu" to "zh",
+                "ja-Latn-hepburn-heploc" to "ja-Latn-alalc97",
+                "de-x-custom" to "de-x-custom",
+                "en-u-nu-latn" to "en-u-nu-latn",
+                "tlh" to "tlh",
             )
         assertEquals(expected, expected.mapValues { Bcp47.canonical(it.key) })
     }

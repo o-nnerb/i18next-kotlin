@@ -48,7 +48,11 @@ public object ResourceJson {
         while (index < text.length) {
             val character = text[index]
             if (inString) {
-                if (character == '\\') index++ else if (character == '"') inString = false
+                // The character after a backslash is skipped: it can't end the string.
+                when (character) {
+                    '\\' -> index++
+                    '"' -> inString = false
+                }
             } else if (character == '"') {
                 inString = true
             } else if (character == '{' || character == '[') {
@@ -66,9 +70,18 @@ public object ResourceJson {
     // The parser takes any unquoted word as a value.
     private fun checkLiterals(element: JsonElement) {
         when (element) {
-            is JsonObject -> element.values.forEach(::checkLiterals)
-            is JsonArray -> element.forEach(::checkLiterals)
-            JsonNull -> Unit
+            is JsonObject -> {
+                element.values.forEach(::checkLiterals)
+            }
+
+            is JsonArray -> {
+                element.forEach(::checkLiterals)
+            }
+
+            JsonNull -> {
+                return
+            }
+
             is JsonPrimitive -> {
                 val content = element.content
                 if (!element.isString && content != "true" && content != "false" && !number.matches(content)) {

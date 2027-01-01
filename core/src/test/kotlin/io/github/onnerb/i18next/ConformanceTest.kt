@@ -72,23 +72,41 @@ class ConformanceTest {
     private fun run(scenario: Scenario): JsonElement {
         val utils = languageUtils(scenario.init)
         return when (scenario.kind) {
-            "formatCode" -> JsonPrimitive(utils.format(scenario.key.text))
-            "languagePart" -> JsonPrimitive(utils.languagePart(scenario.key.text))
-            "bestMatch" -> JsonPrimitive(utils.bestMatch(scenario.key.texts))
+            "formatCode" -> {
+                JsonPrimitive(utils.format(scenario.key.text))
+            }
+
+            "languagePart" -> {
+                JsonPrimitive(utils.languagePart(scenario.key.text))
+            }
+
+            "bestMatch" -> {
+                JsonPrimitive(utils.bestMatch(scenario.key.texts))
+            }
+
             "resolveHierarchy" -> {
                 expectOnly(scenario.options, "fallbackLng")
                 val fallback = scenario.options["fallbackLng"]?.let(::fallbacks) ?: utils.fallbackLng
                 JsonArray(utils.hierarchy(scenario.key.text, fallback).map(::JsonPrimitive))
             }
+
             // The instance, which picks the language when none is given, isn't ported yet: these cases only set `lng`.
             "dir" -> {
                 val code = (scenario.key as JsonPrimitive).contentOrNull ?: scenario.init["lng"]?.text
                 JsonPrimitive(utils.direction(code).name.lowercase())
             }
-            "getResource" -> getResource(scenario)
-            "getDataByLanguage" ->
+
+            "getResource" -> {
+                getResource(scenario)
+            }
+
+            "getDataByLanguage" -> {
                 store(scenario.init).getDataByLanguage(scenario.key.text)?.let(::JsonObject) ?: JsonNull
-            else -> error("unsupported kind ${scenario.kind}")
+            }
+
+            else -> {
+                error("unsupported kind ${scenario.kind}")
+            }
         }
     }
 
@@ -148,14 +166,21 @@ class ConformanceTest {
 
     private fun fallbacks(value: JsonElement): FallbackLanguages =
         when (value) {
-            is JsonArray -> FallbackLanguages.Languages(value.texts)
-            is JsonObject -> FallbackLanguages.PerLanguage(value.mapValues { it.value.texts })
-            is JsonPrimitive ->
+            is JsonArray -> {
+                FallbackLanguages.Languages(value.texts)
+            }
+
+            is JsonObject -> {
+                FallbackLanguages.PerLanguage(value.mapValues { it.value.texts })
+            }
+
+            is JsonPrimitive -> {
                 if (value.isString) {
                     FallbackLanguages.of(value.content)
                 } else {
                     FallbackLanguages.None.also { check(!value.boolean) }
                 }
+            }
         }
 
     private fun expectOnly(
