@@ -60,3 +60,8 @@ git push origin 0.1.0
 The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core` and `i18next-http` to the Central Portal. Nothing is
 public until the deployment is published by hand at <https://central.sonatype.com/publishing/deployments>. A version
 published on Maven Central can't be changed or removed.
+
+## Third-party data
+
+The BCP 47 aliases come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
+scenarios come from the i18next test suite (MIT).

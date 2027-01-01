@@ -1,0 +1,211 @@
+// Copyright (c) 2027 Brenno Giovanini de Moura
+// SPDX-License-Identifier: MIT
+
+package io.github.onnerb.i18next
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+
+/**
+ * Runs the scenarios of `conformance/core.json` (taken from the i18next test suite, with the answers i18next itself
+ * gave) against this port. Only the kinds of the phases ported so far run.
+ */
+class ConformanceTest {
+    private class Scenario(
+        val fields: JsonObject,
+    ) {
+        val id = fields.getValue("id").jsonPrimitive.content
+        val kind = fields.getValue("kind").jsonPrimitive.content
+        val init = fields["init"]?.jsonObject ?: JsonObject(emptyMap())
+        val key = fields["key"] ?: JsonNull
+        val options = fields["options"]?.jsonObject ?: JsonObject(emptyMap())
+        val expected = fields["expected"] ?: JsonNull
+    }
+
+    private val scenarios: List<Scenario> by lazy {
+        val text = checkNotNull(javaClass.getResource("/conformance/core.json")).readText()
+        ResourceJson
+            .parse(text)
+            .jsonArray
+            .map { Scenario(it.jsonObject) }
+            .filter { it.kind in COUNTS }
+    }
+
+    /** Cases where this port deliberately answers differently. One that starts matching fails the run. */
+    private val knownDifferences =
+        mapOf(
+            "languageUtils/formatCode#11" to
+                "JavaScriptCore's ICU rejects the tag and i18next keeps it; the CLDR registers `sgn-BE-FR` as `sfb`",
+        )
+
+    @Test
+    fun `every scenario of the ported kinds is there`() {
+        assertEquals(COUNTS, scenarios.groupingBy { it.kind }.eachCount())
+    }
+
+    @TestFactory
+    fun `matches i18next`(): List<DynamicTest> =
+        scenarios.map { scenario ->
+            DynamicTest.dynamicTest("${scenario.id} ${scenario.key}") {
+                val reason = knownDifferences[scenario.id]
+                if (reason == null) {
+                    assertEquals(scenario.expected, run(scenario))
+                } else {
+                    assertNotEquals(scenario.expected, run(scenario), "no longer differs: $reason")
+                }
+            }
+        }
+
+    private fun run(scenario: Scenario): JsonElement {
+        val utils = languageUtils(scenario.init)
+        return when (scenario.kind) {
+            "formatCode" -> {
+                JsonPrimitive(utils.format(scenario.key.text))
+            }
+
+            "languagePart" -> {
+                JsonPrimitive(utils.languagePart(scenario.key.text))
+            }
+
+            "bestMatch" -> {
+                JsonPrimitive(utils.bestMatch(scenario.key.texts))
+            }
+
+            "resolveHierarchy" -> {
+                expectOnly(scenario.options, "fallbackLng")
+                val fallback = scenario.options["fallbackLng"]?.let(::fallbacks) ?: utils.fallbackLng
+                JsonArray(utils.hierarchy(scenario.key.text, fallback).map(::JsonPrimitive))
+            }
+
+            // The instance, which picks the language when none is given, isn't ported yet: these cases only set `lng`.
+            "dir" -> {
+                val code = (scenario.key as JsonPrimitive).contentOrNull ?: scenario.init["lng"]?.text
+                JsonPrimitive(utils.direction(code).name.lowercase())
+            }
+
+            "getResource" -> {
+                getResource(scenario)
+            }
+
+            "getDataByLanguage" -> {
+                store(scenario.init).getDataByLanguage(scenario.key.text)?.let(::JsonObject) ?: JsonNull
+            }
+
+            else -> {
+                error("unsupported kind ${scenario.kind}")
+            }
+        }
+    }
+
+    private fun getResource(scenario: Scenario): JsonElement {
+        expectOnly(scenario.options, "keySeparator", "ignoreJSONStructure")
+        val store = store(scenario.init)
+        val (lng, ns, key) = scenario.key.texts
+        val separator = scenario.options["keySeparator"]
+        return store.getResource(
+            lng,
+            ns,
+            key,
+            keySeparator =
+                when {
+                    separator == null -> store.keySeparator
+                    separator.jsonPrimitive.isString -> separator.text
+                    else -> null.also { check(!separator.jsonPrimitive.boolean) }
+                },
+            ignoreJSONStructure =
+                scenario.options["ignoreJSONStructure"]?.jsonPrimitive?.boolean ?: store.ignoreJSONStructure,
+        ) ?: JsonNull
+    }
+
+    private fun store(init: JsonObject): ResourceStore {
+        val resources = init["resources"]?.jsonObject.orEmpty()
+        return ResourceStore(resources.mapValues { it.value.jsonObject })
+    }
+
+    private fun languageUtils(init: JsonObject): LanguageUtils {
+        expectOnly(
+            init,
+            "fallbackLng",
+            "load",
+            "lowerCaseLng",
+            "cleanCode",
+            "supportedLngs",
+            "nonExplicitSupportedLngs",
+            "resources",
+            "lng",
+        )
+        return LanguageUtils(
+            fallbackLng = init["fallbackLng"]?.let(::fallbacks) ?: FallbackLanguages.None,
+            load =
+                when (val load = init["load"]?.text) {
+                    null, "all" -> LoadStrategy.ALL
+                    "currentOnly" -> LoadStrategy.CURRENT_ONLY
+                    "languageOnly" -> LoadStrategy.LANGUAGE_ONLY
+                    else -> error("unsupported load $load")
+                },
+            lowerCaseLng = init["lowerCaseLng"]?.jsonPrimitive?.boolean ?: false,
+            cleanCode = init["cleanCode"]?.jsonPrimitive?.boolean,
+            // i18next's instance always supports `cimode`.
+            supportedLngs = init["supportedLngs"]?.texts?.let { if ("cimode" in it) it else it + "cimode" },
+            nonExplicitSupportedLngs = init["nonExplicitSupportedLngs"]?.jsonPrimitive?.boolean ?: false,
+        )
+    }
+
+    private fun fallbacks(value: JsonElement): FallbackLanguages =
+        when (value) {
+            is JsonArray -> {
+                FallbackLanguages.Languages(value.texts)
+            }
+
+            is JsonObject -> {
+                FallbackLanguages.PerLanguage(value.mapValues { it.value.texts })
+            }
+
+            is JsonPrimitive -> {
+                if (value.isString) {
+                    FallbackLanguages.of(value.content)
+                } else {
+                    FallbackLanguages.None.also { check(!value.boolean) }
+                }
+            }
+        }
+
+    private fun expectOnly(
+        fields: JsonObject,
+        vararg names: String,
+    ) {
+        check(fields.keys.all { it in names }) { "unsupported options ${fields.keys - names.toSet()}" }
+    }
+
+    private val JsonElement.text: String
+        get() = jsonPrimitive.also { check(it.isString) }.content
+
+    private val JsonElement.texts: List<String>
+        get() = jsonArray.map { it.text }
+
+    private companion object {
+        val COUNTS =
+            mapOf(
+                "formatCode" to 390,
+                "languagePart" to 15,
+                "bestMatch" to 46,
+                "resolveHierarchy" to 71,
+                "dir" to 31,
+                "getResource" to 24,
+                "getDataByLanguage" to 8,
+            )
+    }
+}

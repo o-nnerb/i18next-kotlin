@@ -5,8 +5,12 @@ kotlin-consumer = "2.2.21"
 # JUnit 6 needs Java 17, above the Java 11 the modules target.
 junit = "5.14.5"
 maven-publish = "0.37.0"
+# Built with Kotlin 2.2: a newer one may not be readable by kotlin-consumer.
+serialization = "1.9.0"
 
 [libraries]
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 
