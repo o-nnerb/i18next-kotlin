@@ -16,7 +16,7 @@ From Maven Central:
 ```kotlin
 dependencies {
     implementation("io.github.o-nnerb:i18next-core:0.1.0")
-    // Optional: translations over HTTP. For iOS and macOS, from the version after 0.1.0.
+    // Optional: translations over HTTP. 0.1.0 is for the JVM and Android only.
     implementation("io.github.o-nnerb:i18next-http:0.1.0")
 }
 ```
@@ -71,6 +71,19 @@ copy is used when the server can't be reached. Bundles passed in `resources` wit
 read again by themselves: call `reloadResources()` to refresh them.
 
 `i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
+
+## Guides
+
+- [Getting started](docs/getting-started.md)
+- [Coming from i18next](docs/coming-from-i18next.md)
+- [Keys and lookup](docs/keys-and-lookup.md)
+- [Interpolation](docs/interpolation.md)
+- [Plurals](docs/plurals.md)
+- [Languages](docs/languages.md)
+- [Loading resources](docs/loading-resources.md)
+- [HTTP backend](docs/http.md)
+- [Seeding and cloning instances](docs/instances.md)
+- [Events and missing keys](docs/events-and-missing-keys.md)
 
 ## Scope of the first version
 

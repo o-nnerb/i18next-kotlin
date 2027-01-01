@@ -80,4 +80,8 @@ tasks.withType<KotlinNativeTest>().configureEach {
 
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
+    // GuidesInSyncTest reads the guides and their tests.
+    inputs.dir(rootProject.file("docs"))
+    inputs.file(rootProject.file("README.md"))
+    inputs.dir(rootProject.file("http/src"))
 }
