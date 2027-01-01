@@ -1,5 +1,11 @@
 # i18next-kotlin
 
+[![CI](https://github.com/o-nnerb/i18next-kotlin/actions/workflows/kotlin-ci.yaml/badge.svg?branch=main)](https://github.com/o-nnerb/i18next-kotlin/actions/workflows/kotlin-ci.yaml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.o-nnerb/i18next-core)](https://central.sonatype.com/artifact/io.github.o-nnerb/i18next-core)
+![Kotlin 2.2.21+](https://img.shields.io/badge/Kotlin-2.2.21%2B-7F52FF?logo=kotlin&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-JVM%20%7C%20Android%20%7C%20iOS%20%7C%20macOS-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A Kotlin Multiplatform port of [i18next](https://github.com/i18next/i18next), and the sibling of
 [i18next-swift](https://github.com/o-nnerb/i18next-swift).
 
@@ -10,12 +16,13 @@ From Maven Central:
 ```kotlin
 dependencies {
     implementation("io.github.o-nnerb:i18next-core:0.1.0")
-    // Optional: translations over HTTP, on the JVM and Android.
+    // Optional: translations over HTTP. For iOS and macOS, from the version after 0.1.0.
     implementation("io.github.o-nnerb:i18next-http:0.1.0")
 }
 ```
 
-In a multiplatform project, `i18next-core` goes in `commonMain` and `i18next-http` in `androidMain` or `jvmMain`.
+In a multiplatform project both go in `commonMain`, except that `i18next-http` 0.1.0 is for `androidMain` or
+`jvmMain` only.
 
 > [!NOTE]
 > Before 1.0, a new version may change the API.
@@ -50,11 +57,14 @@ i18n.initialize()
 i18n.changeLanguage("es-AR")
 ```
 
-Over HTTP, with the `http` module, on the JVM and Android:
+Over HTTP, with the `http` module:
 
 ```kotlin
-backend = HttpBackend("https://cdn.example.com/app", cacheDirectory = File(context.cacheDir, "i18n"))
+backend = httpBackend("https://cdn.example.com/app", cacheDirectory = cachePath)
 ```
+
+`httpBackend` works from common code: it uses OkHttp on the JVM and Android, and `URLSession` on iOS and macOS. Each
+platform also has an `HttpBackend` class; on Android, `HttpBackend(url, client = okHttpClient)` reuses yours.
 
 It asks for `locales/{{lng}}/{{ns}}.json` (see `loadPath`). Responses are cached as their headers allow, and the last
 copy is used when the server can't be reached. Bundles passed in `resources` with `partialBundledLanguages` are not
@@ -67,21 +77,20 @@ read again by themselves: call `reloadResources()` to refresh them.
 - Core: `t()`, plurals and interpolation.
 - HTTP backend.
 
-Formatters and ICU come later, as does the `http` module for iOS and macOS. There, write a `Backend` or use
-`FileSystemBackend` and `InMemoryBackend`.
+Formatters and ICU come later.
 
 ## Modules
 
 | Module | Package | Targets |
 | --- | --- | --- |
 | `core` | `io.github.onnerb.i18next` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
-| `http` | `io.github.onnerb.i18next.http` | JVM (and Android) |
+| `http` | `io.github.onnerb.i18next.http` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 
-Gradle picks the right artifact of each target. Maven users of `core` depend on `i18next-core-jvm`.
+Gradle picks the right artifact of each target. Maven users depend on the `-jvm` artifacts.
 
 ## Building
 
-Requires JDK 21, and a Mac with Xcode for the Apple targets. The tests are `./gradlew jvmTest test` and
+Requires JDK 21, and a Mac with Xcode for the Apple targets. The tests are `./gradlew jvmTest` and
 `./gradlew macosArm64Test iosSimulatorArm64Test`.
 
 ## Checking on Android
