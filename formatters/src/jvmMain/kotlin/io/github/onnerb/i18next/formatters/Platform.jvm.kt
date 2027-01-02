@@ -56,7 +56,14 @@ internal actual fun platformNumber(
         // Rounded here, as `DecimalFormat` can't round off integer digits.
         return signed(format, digits.first.movePointLeft(scale), value, request)
     }
-    return signed(format, decimal, value, request)
+    // Rounded here: `DecimalFormat` gets `ceil`, `floor` and `expand` wrong for values that round to one digit.
+    val scale = if (request.style == NumberStyle.PERCENT) 2 else 0
+    val rounded =
+        decimal
+            ?.movePointRight(scale)
+            ?.setScale(request.maximumFractionDigits, request.rounding.mode())
+            ?.movePointLeft(scale)
+    return signed(format, rounded, value, request)
 }
 
 /** [value] rounded to the significant digits, and the decimals it is then written with. */
@@ -79,6 +86,11 @@ private fun signed(
 ): String {
     fun write(): String =
         when {
+            // As `Intl`, NaN keeps the percent sign or the currency.
+            value.isNaN() -> {
+                format.positivePrefix + format.decimalFormatSymbols.naN + format.positiveSuffix
+            }
+
             decimal == null -> {
                 format.format(value)
             }
@@ -111,7 +123,12 @@ private fun signed(
     format.positiveSuffix = chosen.positiveSuffix
     format.negativePrefix = chosen.negativePrefix
     format.negativeSuffix = chosen.negativeSuffix
-    val number = if (decimal != null) format.format(decimal.abs()) else format.format(abs(value))
+    val number =
+        when {
+            value.isNaN() -> chosen.positivePrefix + format.decimalFormatSymbols.naN + chosen.positiveSuffix
+            decimal != null -> format.format(decimal.abs())
+            else -> format.format(abs(value))
+        }
     val body = number.removePrefix(chosen.positivePrefix).removeSuffix(chosen.positiveSuffix)
     return if (negativeValue) {
         chosen.negativePrefix + body + chosen.negativeSuffix
@@ -143,6 +160,9 @@ private fun applyCurrency(
         format.positiveSuffix = format.positiveSuffix.spaced(code, after = false)
         format.negativeSuffix = format.negativeSuffix.spaced(code, after = false)
     }
+    // As `Intl`, a symbol that ends in a letter, such as `CZK` in English, doesn't touch the number.
+    if (format.positivePrefix.lastOrNull()?.isLetter() == true) format.positivePrefix += "\u00A0"
+    if (format.negativePrefix.lastOrNull()?.isLetter() == true) format.negativePrefix += "\u00A0"
 }
 
 private fun String.spaced(
