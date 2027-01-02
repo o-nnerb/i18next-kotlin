@@ -25,7 +25,9 @@ private fun zoneId(zone: Zone?): ZoneId =
 
         is Zone.Named -> {
             val isUtc = zone.name.lowercase() in setOf("utc", "gmt", "etc/utc", "etc/gmt")
-            ZoneId.of(if (isUtc) "UTC" else zone.name)
+            // `Intl` reads the names of zones in any case, and the short ones Java keeps apart, such as `EST`.
+            val name = ZoneId.getAvailableZoneIds().firstOrNull { it.equals(zone.name, ignoreCase = true) }
+            ZoneId.of(if (isUtc) "UTC" else name ?: zone.name, ZoneId.SHORT_IDS)
         }
     }
 
@@ -66,8 +68,18 @@ private fun pattern(
         val date = spec.dateStyle?.let { FormatStyle.valueOf(it.uppercase()) }
         // The long and full time styles of Java name the zone, and are spelled out here to be alike on Android.
         val time = spec.timeStyle?.let { if (it == "short") FormatStyle.SHORT else FormatStyle.MEDIUM }
-        val zone = if (spec.timeStyle == "long" || spec.timeStyle == "full") " z" else ""
-        return localized(date, time, locale) + zone
+        val zone =
+            when (spec.timeStyle) {
+                "long" -> " z"
+                "full" -> " zzzz"
+                else -> ""
+            }
+        var pattern = localized(date, time, locale)
+        if (time != null) {
+            val own = localized(null, time, locale)
+            pattern = withCycle(pattern, own, spec, if (time == FormatStyle.SHORT) "" else ":ss")
+        }
+        return pattern + zone
     }
 
     val dateFields = listOfNotNull(spec.weekday, spec.era, spec.year, spec.month, spec.day)
@@ -92,24 +104,31 @@ private fun pattern(
     val timeStyle = if (spec.second == null) FormatStyle.SHORT else FormatStyle.MEDIUM
     var pattern = localized(dateStyle, timeStyle, locale)
     val seconds = if (spec.second == null) "" else ":ss"
-    val cycle =
-        spec.hour12?.let { if (it) "h12" else "h23" } ?: spec.hourCycle
-    if (cycle != null) {
-        val own = localized(null, timeStyle, locale)
-        val wanted =
-            when (cycle) {
-                "h23" -> "HH:mm$seconds"
-                "h24" -> "kk:mm$seconds"
-                "h11" -> "K:mm$seconds a"
-                else -> "h:mm$seconds a"
-            }
-        // The locale's own pattern is kept when it already counts the hours that way.
-        val symbol = mapOf("h11" to 'K', "h12" to 'h', "h23" to 'H', "h24" to 'k').getValue(cycle)
-        if (symbol !in own) pattern = pattern.replace(own, wanted)
-    }
+    pattern = withCycle(pattern, localized(null, timeStyle, locale), spec, seconds)
     val date = if (dateStyle != null) adjusted(localized(dateStyle, null, locale), spec) else null
     if (date != null) pattern = pattern.replace(localized(dateStyle, null, locale), date)
     return pattern + zone
+}
+
+// [pattern] with its time, [own] as the locale writes it, counting the hours as `hour12` or `hourCycle` ask.
+private fun withCycle(
+    pattern: String,
+    own: String,
+    spec: DateSpec,
+    seconds: String,
+): String {
+    val cycle = spec.hour12?.let { if (it) "h12" else "h23" } ?: spec.hourCycle ?: return pattern
+    val wanted =
+        when (cycle) {
+            "h23" -> "HH:mm$seconds"
+            "h24" -> "kk:mm$seconds"
+            "h11" -> "K:mm$seconds a"
+            else -> "h:mm$seconds a"
+        }
+    // The locale's own pattern is kept when it already counts the hours that way. Quoted words don't count: the `h`
+    // of `HH 'h' mm` in `fr-CA` is one.
+    val symbol = mapOf("h11" to 'K', "h12" to 'h', "h23" to 'H', "h24" to 'k').getValue(cycle)
+    return if (symbol in patternFields(own)) pattern else pattern.replace(own, wanted)
 }
 
 private fun dateStyle(spec: DateSpec): FormatStyle? {
