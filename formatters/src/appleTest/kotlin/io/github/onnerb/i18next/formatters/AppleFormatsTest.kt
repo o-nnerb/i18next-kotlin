@@ -3,6 +3,7 @@
 
 package io.github.onnerb.i18next.formatters
 
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -14,6 +15,43 @@ class AppleFormatsTest {
         assertEquals("1 liter", format("number(style: unit; unit: liter; unitDisplay: long)", 1))
         assertEquals("3", format("number(style: unit; unit: parsec)", 3))
         assertEquals("3", format("number(style: unit)", 3))
+    }
+
+    @Test
+    fun currencyNamesAreThoseOfTheAskedCurrency() {
+        val name = "number(style: currency; currencyDisplay: name)"
+
+        fun named(
+            code: String,
+            value: Number,
+            language: String = "en-US",
+        ) = format(name, value, language, mapOf("currency" to JsonPrimitive(code)))
+
+        assertEquals("2.00 euros", named("EUR", 2))
+        assertEquals("2.00 Brazilian reals", named("BRL", 2))
+        assertEquals("2.00 British pounds", named("GBP", 2))
+        assertEquals("1 Japanese yen", named("JPY", 1))
+        assertEquals("2,00 US-Dollar", named("USD", 2, "de-DE"))
+        assertEquals("1,00 euro", named("EUR", 1, "fr-FR"))
+        assertEquals("1.234,50 Britische Pfund", named("GBP", 1234.5, "de-DE"))
+        assertEquals("2.00 XYZ", named("XYZ", 2))
+    }
+
+    @Test
+    fun currencyNamesFollowTheNumberOptions() {
+        fun euros(
+            options: String,
+            value: Number,
+        ) = format("number(style: currency; currency: EUR; currencyDisplay: name; $options)", value)
+
+        assertEquals("1,235 euros", euros("maximumFractionDigits: 0", 1234.5))
+        assertEquals("1234.50 euros", euros("useGrouping: false", 1234.5))
+        assertEquals("1.01 euros", euros("roundingMode: ceil", 1.001))
+        assertEquals("1,200 euros", euros("maximumSignificantDigits: 2", 1234))
+        assertEquals("-2.00 euros", euros("signDisplay: auto", -2))
+        assertEquals("2.00 euros", euros("signDisplay: never", -2))
+        assertEquals("+2.00 euros", euros("signDisplay: always", 2))
+        assertEquals("0.00 euros", euros("signDisplay: exceptZero", 0.001))
     }
 
     @Test
