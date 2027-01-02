@@ -46,17 +46,38 @@ import kotlin.math.abs
 
 private fun localeOf(language: String?): NSLocale =
     when {
-        language.isNullOrEmpty() -> NSLocale.currentLocale
+        language.isNullOrEmpty() -> {
+            NSLocale.currentLocale
+        }
 
         // Foundation can't format with some `-u-` extensions, such as `-u-nu-latn`, unless they are written its way,
         // as `@numbers=latn`.
-        language.contains("-u-", ignoreCase = true) -> NSLocale(localeIdentifier = keywordForm(language))
+        language.contains("-u-", ignoreCase = true) || '@' in language -> {
+            NSLocale(localeIdentifier = keywordForm(language))
+        }
 
-        else -> NSLocale(localeIdentifier = language)
+        else -> {
+            NSLocale(localeIdentifier = language)
+        }
     }
 
-private fun keywordForm(language: String): String =
-    NSLocale.localeIdentifierFromComponents(NSLocale.componentsFromLocaleIdentifier(language))
+// A numbering system Foundation doesn't know makes it answer `nil` where it promises a text, which ends the process:
+// it is left out, as `Intl` ignores it.
+private fun keywordForm(language: String): String {
+    val components = NSLocale.componentsFromLocaleIdentifier(language)
+    val numbers = components["numbers"] as String?
+    val known = numbers == null || numbers.lowercase() in numberingSystems
+    return NSLocale.localeIdentifierFromComponents(if (known) components else components - "numbers")
+}
+
+// The numbering systems `Intl` takes: those with digits of their own.
+private val numberingSystems =
+    (
+        "adlm ahom arab arabext bali beng bhks brah cakm cham deva diak fullwide gong gonm gujr guru hanidec " +
+            "hmng hmnp java kali kawi khmr knda lana lanatham laoo latn lepc limb mathbold mathdbl mathmono mathsanb " +
+            "mathsans mlym modi mong mroo mtei mymr mymrshan mymrtlng nagm newa nkoo olck orya osma rohg saur " +
+            "segment shrd sind sinh sora sund takr talu tamldec telu thai tibt tirh tnsa vaii wara wcho"
+    ).split(' ').toSet()
 
 internal actual fun platformNumber(
     value: Double,
@@ -174,12 +195,14 @@ private fun withCurrencyName(
  * The shortest digits that read back as [value], which are what `Intl` rounds: as a `Double`, 83.335 is a little less
  * and would round down.
  */
-private fun exact(value: Double): NSNumber {
-    if (!value.isFinite() || value == 0.0) return NSNumber.numberWithDouble(value)
-    // A magnitude beyond `NSDecimalNumber` reads as NaN.
-    val decimal = NSDecimalNumber(string = value.toString())
-    return if (decimal.doubleValue.isNaN()) NSNumber.numberWithDouble(value) else decimal
-}
+private fun exact(value: Double): NSNumber =
+    // Far from the limits of `NSDecimalNumber`, past which it reads NaN, or ends the process when a percentage
+    // multiplies it. Zero keeps its sign as a `Double`.
+    if (abs(value) in 1e-100..1e100) {
+        NSDecimalNumber(string = value.toString())
+    } else {
+        NSNumber.numberWithDouble(value)
+    }
 
 private fun applySign(
     formatter: NSNumberFormatter,

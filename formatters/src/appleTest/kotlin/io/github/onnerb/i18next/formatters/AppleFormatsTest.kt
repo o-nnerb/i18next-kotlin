@@ -6,6 +6,7 @@ package io.github.onnerb.i18next.formatters
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AppleFormatsTest {
     @Test
@@ -102,6 +103,17 @@ class AppleFormatsTest {
         assertEquals("902.94", format("number(maximumFractionDigits: 2)", 902.935))
         assertEquals("8.34", format("number(maximumFractionDigits: 2; roundingMode: halfEven)", 8.345))
         assertEquals("8.345", format("number(maximumSignificantDigits: 17)", 8.345))
+    }
+
+    // Each of these once ended the process.
+    @Test
+    fun survivesWhatFoundationCannotFormat() {
+        assertEquals("+1,234.5", format("number(signDisplay: always)", 1234.5, "en-u-nu-xyz"))
+        assertEquals("+1.234,5", format("number(signDisplay: always)", 1234.5, "de-DE-u-nu-latn"))
+        assertEquals("$1.00", format("currency(USD)", 1, "en_US@numbers=roman"))
+        for (value in listOf(1e126, 1e127, 1e128, 1e300)) {
+            assertTrue(format("number(style: percent)", value).endsWith("%"))
+        }
     }
 
     @Test
