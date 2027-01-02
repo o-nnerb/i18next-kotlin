@@ -317,7 +317,13 @@ class IcuMessageFormatTest {
     @Test
     fun keepsNumbersAndZerosAtTheEdges() {
         assertEquals("0.00%", format("{v, number, ::percent @@@}", "v" to 0))
-        assertEquals(false, "NaN" in format("{v, number}", "v" to 1e130))
+        // These once ended the process on iOS and macOS.
+        for (value in listOf(1e126, 1e127, 1e128, 1e130, 1e300)) {
+            assertEquals(false, "NaN" in format("{v, number, percent}", "v" to value))
+        }
+        for (language in listOf("en-u-nu-xyz", "en_US@numbers=roman")) {
+            assertEquals("1,234.5", format("{v, number}", "v" to 1234.5, language = language))
+        }
     }
 
     @Test

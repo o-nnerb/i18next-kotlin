@@ -23,20 +23,42 @@ import platform.Foundation.componentsFromLocaleIdentifier
 import platform.Foundation.currentLocale
 import platform.Foundation.localeIdentifierFromComponents
 import platform.Foundation.numberWithDouble
+import kotlin.math.abs
 
 internal fun localeOf(language: String?): NSLocale =
     when {
-        language.isNullOrEmpty() -> NSLocale.currentLocale
+        language.isNullOrEmpty() -> {
+            NSLocale.currentLocale
+        }
 
         // Foundation can't format with some `-u-` extensions, such as `-u-nu-latn`, unless they are written its way,
         // as `@numbers=latn`.
-        language.contains("-u-", ignoreCase = true) -> NSLocale(localeIdentifier = keywordForm(language))
+        language.contains("-u-", ignoreCase = true) || '@' in language -> {
+            NSLocale(localeIdentifier = keywordForm(language))
+        }
 
-        else -> NSLocale(localeIdentifier = language)
+        else -> {
+            NSLocale(localeIdentifier = language)
+        }
     }
 
-private fun keywordForm(language: String): String =
-    NSLocale.localeIdentifierFromComponents(NSLocale.componentsFromLocaleIdentifier(language))
+// A numbering system Foundation doesn't know makes it answer `nil` where it promises a text, which ends the process:
+// it is left out, as `Intl` ignores it.
+private fun keywordForm(language: String): String {
+    val components = NSLocale.componentsFromLocaleIdentifier(language)
+    val numbers = components["numbers"] as String?
+    val known = numbers == null || numbers.lowercase() in numberingSystems
+    return NSLocale.localeIdentifierFromComponents(if (known) components else components - "numbers")
+}
+
+// The numbering systems `Intl` takes: those with digits of their own.
+private val numberingSystems =
+    (
+        "adlm ahom arab arabext bali beng bhks brah cakm cham deva diak fullwide gong gonm gujr guru hanidec " +
+            "hmng hmnp java kali kawi khmr knda lana lanatham laoo latn lepc limb mathbold mathdbl mathmono mathsanb " +
+            "mathsans mlym modi mong mroo mtei mymr mymrshan mymrtlng nagm newa nkoo olck orya osma rohg saur " +
+            "segment shrd sind sinh sora sund takr talu tamldec telu thai tibt tirh tnsa vaii wara wcho"
+    ).split(' ').toSet()
 
 internal actual fun formatNumber(
     value: Double,
@@ -87,13 +109,12 @@ internal actual fun formatNumber(
             format.positivePrefix = format.plusSign + format.positivePrefix
         }
     }
-    // A double loses digits inside the formatter, and `Intl` rounds the shortest ones that read back as it. A decimal
-    // number has no infinity, nor a negative zero.
+    // A double loses digits inside the formatter, and `Intl` rounds the shortest ones that read back as it. Far from
+    // the limits of `NSDecimalNumber`, past which it reads NaN, or ends the process when a percentage multiplies it.
+    // Neither has a zero keep its sign.
     val number =
-        if (value.isFinite() && value != 0.0) {
-            // A magnitude beyond `NSDecimalNumber` reads as NaN.
-            NSDecimalNumber(string = value.toString()).takeUnless { it.doubleValue.isNaN() }
-                ?: NSNumber.numberWithDouble(value)
+        if (abs(value) in 1e-100..1e100) {
+            NSDecimalNumber(string = value.toString())
         } else {
             NSNumber.numberWithDouble(value)
         }
