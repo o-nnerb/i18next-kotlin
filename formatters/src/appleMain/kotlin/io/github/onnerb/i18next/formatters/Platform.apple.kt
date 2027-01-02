@@ -45,7 +45,18 @@ import platform.Foundation.timeZoneWithName
 import kotlin.math.abs
 
 private fun localeOf(language: String?): NSLocale =
-    if (language.isNullOrEmpty()) NSLocale.currentLocale else NSLocale(localeIdentifier = language)
+    when {
+        language.isNullOrEmpty() -> NSLocale.currentLocale
+
+        // Foundation can't format with some `-u-` extensions, such as `-u-nu-latn`, unless they are written its way,
+        // as `@numbers=latn`.
+        language.contains("-u-", ignoreCase = true) -> NSLocale(localeIdentifier = keywordForm(language))
+
+        else -> NSLocale(localeIdentifier = language)
+    }
+
+private fun keywordForm(language: String): String =
+    NSLocale.localeIdentifierFromComponents(NSLocale.componentsFromLocaleIdentifier(language))
 
 internal actual fun platformNumber(
     value: Double,
