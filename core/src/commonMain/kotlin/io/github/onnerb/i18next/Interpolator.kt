@@ -306,8 +306,10 @@ internal class Interpolator(
         text: String,
         from: Int,
     ): Nesting? {
+        // A prefix after the last suffix can't close: looking from each would take quadratic time.
+        val lastSuffix = text.lastIndexOf(nestingSuffix)
         var start = text.indexOf(nestingPrefix, from)
-        while (start >= 0) {
+        while (start >= 0 && start < lastSuffix) {
             matchNesting(text, start)?.let { return it }
             start = text.indexOf(nestingPrefix, start + 1)
         }
@@ -370,11 +372,19 @@ internal class Interpolator(
         val specifications = mutableListOf<String>()
         var index = 0
         while (index < raw.size) {
-            var current = raw[index]
-            while ('(' in current && ')' !in current && index + 1 < raw.size) {
-                current += formatSeparator + raw[++index]
+            val current = StringBuilder(raw[index])
+            var isOpen = '(' in raw[index] && ')' !in raw[index]
+            // Only the new piece is looked at, so that a long chain doesn't take quadratic time.
+            while (isOpen && index + 1 < raw.size) {
+                val next = raw[++index]
+                current.append(formatSeparator).append(next)
+                isOpen = ')' !in next
             }
-            current.trim().takeIf { it.isNotEmpty() }?.let(specifications::add)
+            current
+                .toString()
+                .trim()
+                .takeIf { it.isNotEmpty() }
+                ?.let(specifications::add)
             index++
         }
         return specifications

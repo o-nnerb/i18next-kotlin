@@ -136,8 +136,9 @@ public class I18next private constructor(
     }
 
     /**
-     * Loads [lng] and its fallbacks, then makes it the active language. Null asks the detector, and changes nothing
-     * without one.
+     * Loads [lng] and its fallbacks, then makes it the active language. One that
+     * [I18nextOptions.supportedLngs] has neither as itself nor as its language, and that has no translations, gives
+     * way to the closest supported one, or the first fallback. Null asks the detector, and changes nothing without one or when it finds none.
      *
      * The most recently requested change wins, whatever order the loads finish in. Cancelling the call gives the change
      * up, and the latest change that wasn't cancelled is the one made.
@@ -152,8 +153,9 @@ public class I18next private constructor(
         val token = lock.withLock { (++requestedChange).also(pendingChanges::add) }
         var settled = false
         try {
-            val requested = lng ?: detector?.let { languageUtils.bestMatch(it.detect()) }
-            val formatted = requested?.let(languageUtils::format)
+            // A detector that finds nothing leaves the language as it is.
+            val requested = lng ?: detector?.let { languageUtils.bestMatch(detected(it)) } ?: return LoadReport()
+            val formatted = supported(languageUtils.format(requested))
             hub.emit(I18nextEvent.LanguageChanging(formatted))
 
             val codes = languagesToLoad(formatted)
@@ -196,6 +198,16 @@ public class I18next private constructor(
         }
     }
 
+    // A regional variant of a supported language is kept, for the formats to follow the region.
+    private fun supported(lng: String): String {
+        val isKnown =
+            lng == "cimode" ||
+                languageUtils.isSupported(lng) ||
+                languageUtils.isSupported(languageUtils.languagePart(lng)) ||
+                store.hasLanguageSomeTranslations(lng)
+        return if (isKnown) lng else languageUtils.bestMatch(listOf(lng)) ?: lng
+    }
+
     // The change that finished, made once no later one is still loading. Called with the lock held.
     private fun applyFinishedChange(): LanguageChange? {
         val change = finishedChange ?: return null
@@ -218,7 +230,8 @@ public class I18next private constructor(
         val detector = options.languageDetector ?: return
         var written = lng
         while (true) {
-            detector.cacheUserLanguage(written)
+            // Remembering the language is a convenience: failing at it must not fail what asked for the change.
+            ignoringFailures { detector.cacheUserLanguage(written) }
             val current = language
             if (current == null || current == written) return
             written = current
@@ -260,9 +273,21 @@ public class I18next private constructor(
         return report
     }
 
+    private suspend fun detected(detector: LanguageDetector): List<String> =
+        ignoringFailures { detector.detect() }.orEmpty()
+
+    // The detector is the caller's code. Its failures stop here; the cancellation of this coroutine doesn't.
+    private suspend fun <T> ignoringFailures(call: suspend () -> T): T? =
+        try {
+            call()
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+
     private suspend fun detectLanguage() {
         val detector = options.languageDetector ?: return
-        val chosen = languageUtils.bestMatch(detector.detect()) ?: return
+        val chosen = languageUtils.bestMatch(detected(detector)) ?: return
         lock.withLock {
             if (activeLanguage == null) activeLanguage = chosen
         }
@@ -333,7 +358,7 @@ public class I18next private constructor(
         if (!lock.withLock { isInitialized }) return false
         val hierarchy = languages
         val first = hierarchy.firstOrNull()
-        if (language == null || first == null) return false
+        if (first == null) return false
 
         val code = lng ?: resolvedLanguage ?: first
         if (code.lowercase() == "cimode" || store.hasResourceBundle(code, ns)) return true
