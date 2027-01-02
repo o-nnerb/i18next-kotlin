@@ -57,9 +57,11 @@ internal actual fun formatNumber(
         } as DecimalFormat
 
     if (spec.currency != null) {
-        format.currency = Currency.getInstance(spec.currency)
+        // `Intl` takes any well-formed code, and writes one Java doesn't know as it is.
+        val known = runCatching { Currency.getInstance(spec.currency) }.getOrNull()
+        if (known != null) format.currency = known
         val symbols = format.decimalFormatSymbols
-        if (spec.showsCurrencyCode) {
+        if (known == null || spec.showsCurrencyCode) {
             symbols.currencySymbol = spec.currency
             format.decimalFormatSymbols = symbols
         }
@@ -95,7 +97,8 @@ internal actual fun formatNumber(
                 .stripTrailingZeros()
         // How many decimals show the digits there are, then as many as the minimum asks for.
         val scale = maxOf(rounded.scale(), significant.first - rounded.precision() + rounded.scale())
-        val shift = if (spec.style == NumberStyle.PERCENT) 2 else 0
+        // A zero has no digits for the two places of a percentage to move.
+        val shift = if (spec.style == NumberStyle.PERCENT && decimal != null) 2 else 0
         val decimals = maxOf(0, scale - shift)
         fraction = decimals..decimals
         if (decimal != null) decimal = rounded

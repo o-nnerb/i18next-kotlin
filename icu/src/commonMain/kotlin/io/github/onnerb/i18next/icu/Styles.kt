@@ -272,6 +272,16 @@ internal object Styles {
         var index = 0
         while (index < skeleton.length) {
             val symbol = skeleton[index]
+            // As `i18next-icu`, only the letters of fields count: separators and quoted words are left out.
+            if (symbol == '\'') {
+                val end = skeleton.indexOf('\'', index + 1)
+                index = if (end < 0) skeleton.length else end + 1
+                continue
+            }
+            if (symbol !in 'a'..'z' && symbol !in 'A'..'Z') {
+                index++
+                continue
+            }
             var length = 0
             while (index < skeleton.length && skeleton[index] == symbol) {
                 length++
@@ -301,6 +311,11 @@ internal object Styles {
                     set("weekday", name)
                 }
 
+                'c', 'e' -> {
+                    if (length < 4) throw IcuMessageError("unsupported date skeleton field $symbol")
+                    set("weekday", name)
+                }
+
                 'd' -> {
                     set("day", numeric)
                 }
@@ -311,6 +326,11 @@ internal object Styles {
                 }
 
                 'j' -> {
+                    set("hour", numeric)
+                }
+
+                'J' -> {
+                    set("hourCycle", "h23")
                     set("hour", numeric)
                 }
 
@@ -326,7 +346,9 @@ internal object Styles {
                     set("timeZoneName", if (length < 4) "short" else "long")
                 }
 
-                'a' -> {}
+                'a', 'b', 'B' -> {
+                    result["hour12"] = JsonPrimitive(true)
+                }
 
                 else -> {
                     throw IcuMessageError("unsupported date skeleton field $symbol")

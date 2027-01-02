@@ -4,6 +4,7 @@
 package io.github.onnerb.i18next
 
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -86,9 +87,26 @@ internal class EventHub {
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
 
-    val flow: SharedFlow<I18nextEvent> = mutable.asSharedFlow()
+    val flow: SharedFlow<I18nextEvent> = HubFlow(this, mutable.asSharedFlow())
 
     fun emit(event: I18nextEvent) {
         mutable.tryEmit(event)
+    }
+
+    /** Does nothing: calling it is what holds on to the hub. */
+    fun keep() = Unit
+}
+
+// The store holds the hub weakly: whoever keeps or collects the flow keeps the hub, and so the events coming.
+private class HubFlow(
+    private val hub: EventHub,
+    private val events: SharedFlow<I18nextEvent>,
+) : SharedFlow<I18nextEvent> by events {
+    override suspend fun collect(collector: FlowCollector<I18nextEvent>): Nothing {
+        try {
+            events.collect(collector)
+        } finally {
+            hub.keep()
+        }
     }
 }

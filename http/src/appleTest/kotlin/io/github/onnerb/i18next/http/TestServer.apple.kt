@@ -18,16 +18,20 @@ import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import platform.posix.AF_INET
+import platform.posix.POLLIN
 import platform.posix.SOCK_STREAM
 import platform.posix.accept
 import platform.posix.bind
 import platform.posix.getsockname
 import platform.posix.listen
+import platform.posix.poll
+import platform.posix.pollfd
 import platform.posix.recv
 import platform.posix.send
 import platform.posix.sockaddr_in
 import platform.posix.socket
 import platform.posix.usleep
+import kotlin.native.concurrent.Future
 import kotlin.native.concurrent.ObsoleteWorkersApi
 import kotlin.native.concurrent.TransferMode
 import kotlin.native.concurrent.Worker
@@ -52,6 +56,7 @@ internal actual class TestServer {
     private val listener = socket(AF_INET, SOCK_STREAM, 0)
     private val port: Int
     private val worker = Worker.start()
+    private val serving: Future<Unit>
 
     init {
         check(listener >= 0) { "no socket" }
@@ -69,7 +74,7 @@ internal actual class TestServer {
                 val raw = address.sin_port.toInt()
                 ((raw and 0xFF) shl 8) or ((raw shr 8) and 0xFF)
             }
-        worker.execute(TransferMode.SAFE, { this }) { it.serve() }
+        serving = worker.execute(TransferMode.SAFE, { this }) { it.serve() }
     }
 
     actual fun url(path: String): String = "http://127.0.0.1:$port$path"
@@ -95,14 +100,28 @@ internal actual class TestServer {
 
     actual fun close() {
         if (locked { isClosed.also { isClosed = true } }) return
-        // Wakes `accept`, which then fails.
-        platform.posix.close(listener)
+        // Only the server thread closes the socket, once it has left it. Closed from here, its number could go to the
+        // next server while the thread was still about to `accept` on it, and answer that server's requests.
+        serving.result
+        worker.requestTermination()
     }
 
+    /** Waits until [descriptor] has something to read; false once the server is closed. */
+    private fun readable(descriptor: Int): Boolean =
+        memScoped {
+            val waiting = alloc<pollfd>()
+            waiting.fd = descriptor
+            waiting.events = POLLIN.convert()
+            while (!locked { isClosed }) {
+                if (poll(waiting.ptr, 1u, 10) > 0) return true
+            }
+            false
+        }
+
     private fun serve() {
-        while (true) {
+        while (readable(listener)) {
             val connection = accept(listener, null, null)
-            if (connection < 0) return
+            if (connection < 0) continue
             val request = read(connection)
             if (request != null) {
                 val answer =
@@ -115,6 +134,7 @@ internal actual class TestServer {
             }
             platform.posix.close(connection)
         }
+        platform.posix.close(listener)
     }
 
     private fun read(connection: Int): TestRequest? {
@@ -135,6 +155,7 @@ internal actual class TestServer {
                     return TestRequest(method, target, headers, body)
                 }
             }
+            if (!readable(connection)) return null
             val count = chunk.usePinned { recv(connection, it.addressOf(0), chunk.size.convert(), 0) }.toInt()
             if (count <= 0) return null
             bytes += chunk.copyOf(count)
