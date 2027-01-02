@@ -6,6 +6,7 @@ package io.github.onnerb.i18next.formatters
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AppleFormatsTest {
     @Test
@@ -76,6 +77,53 @@ class AppleFormatsTest {
                 "en-US-u-nu-latn-hc-h23",
             ),
         )
+    }
+
+    @Test
+    fun currencyNamesTakeThePluralOfTheNumberAsWritten() {
+        fun named(
+            code: String,
+            value: Number,
+            language: String = "en-US",
+            options: String = "",
+        ) = format("currency(currency: $code; currencyDisplay: name$options)", value, language)
+
+        assertEquals("1 euro", named("EUR", 1, options = "; maximumFractionDigits: 0"))
+        assertEquals("1.00 Pakistani rupees", named("PKR", 1))
+        assertEquals("-1 euro", named("EUR", -1.5, options = "; maximumFractionDigits: 0; roundingMode: ceil"))
+        // Names with digits of their own.
+        assertEquals("2.00 Venezuelan bolívars (2008–2018)", named("VEF", 2))
+        // The name comes before the number in Swahili.
+        assertEquals("yuro 2.00", named("EUR", 2, "sw"))
+    }
+
+    @Test
+    fun roundsTheShortestDigitsOfTheNumber() {
+        assertEquals("€83.34", format("currency(currency: EUR)", 83.335))
+        assertEquals("902.94", format("number(maximumFractionDigits: 2)", 902.935))
+        assertEquals("8.34", format("number(maximumFractionDigits: 2; roundingMode: halfEven)", 8.345))
+        assertEquals("8.345", format("number(maximumSignificantDigits: 17)", 8.345))
+    }
+
+    // Each of these once ended the process.
+    @Test
+    fun survivesWhatFoundationCannotFormat() {
+        assertEquals("+1,234.5", format("number(signDisplay: always)", 1234.5, "en-u-nu-xyz"))
+        assertEquals("+1.234,5", format("number(signDisplay: always)", 1234.5, "de-DE-u-nu-latn"))
+        assertEquals("$1.00", format("currency(USD)", 1, "en_US@numbers=roman"))
+        for (value in listOf(1e126, 1e127, 1e128, 1e300)) {
+            assertTrue(format("number(style: percent)", value).endsWith("%"))
+        }
+    }
+
+    @Test
+    fun readsZonesInAnyCaseAndKeepsSignsOfNaN() {
+        assertEquals("5:13 PM", format("datetime(timeStyle: short; timeZone: america/new_york)", 1_700_000_000_000))
+        assertEquals("NaN%", format("number(style: percent)", "NaN"))
+        assertEquals("9,007,199,254,740,991", format("number", 9_007_199_254_740_991))
+        assertEquals("1.0E300", format("number(style: unit; unit: meter)", "1.0E300"))
+        assertEquals("November 14, 1200", format("datetime(dateStyle: long; timeZone: UTC)", "1200-11-14T00:00:00Z"))
+        assertEquals("November 14, 1200", format("datetime(dateStyle: long)", "1200-11-14"))
     }
 
     @Test
