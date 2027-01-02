@@ -14,6 +14,7 @@ import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSLocale
+import platform.Foundation.NSLocaleCurrencyCode
 import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterCurrencyAccountingStyle
@@ -31,9 +32,12 @@ import platform.Foundation.NSNumberFormatterRoundHalfUp
 import platform.Foundation.NSNumberFormatterRoundUp
 import platform.Foundation.NSNumberFormatterScientificStyle
 import platform.Foundation.NSTimeZone
+import platform.Foundation.componentsFromLocaleIdentifier
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.defaultTimeZone
+import platform.Foundation.localeIdentifier
+import platform.Foundation.localeIdentifierFromComponents
 import platform.Foundation.numberWithDouble
 import platform.Foundation.timeZoneForSecondsFromGMT
 import platform.Foundation.timeZoneWithAbbreviation
@@ -48,6 +52,9 @@ internal actual fun platformNumber(
     language: String?,
     request: NumberRequest,
 ): String {
+    // Foundation's currency-name style ignores every other option, so the number is written as a decimal one and
+    // only the name comes from that style.
+    val named = request.style == NumberStyle.CURRENCY && request.currencyDisplay == CurrencyDisplay.NAME
     val formatter = NSNumberFormatter()
     formatter.locale = localeOf(language)
     formatter.numberStyle =
@@ -59,7 +66,7 @@ internal actual fun platformNumber(
             NumberStyle.CURRENCY -> {
                 when {
                     request.currencyDisplay == CurrencyDisplay.CODE -> NSNumberFormatterCurrencyISOCodeStyle
-                    request.currencyDisplay == CurrencyDisplay.NAME -> NSNumberFormatterCurrencyPluralStyle
+                    named -> NSNumberFormatterDecimalStyle
                     request.accounting -> NSNumberFormatterCurrencyAccountingStyle
                     else -> NSNumberFormatterCurrencyStyle
                 }
@@ -94,7 +101,38 @@ internal actual fun platformNumber(
     if (request.sign != SignDisplay.AUTO) applySign(formatter, value, request.sign)
 
     val text = formatter.stringFromNumber(NSNumber.numberWithDouble(value)) ?: fail("can't format $value")
-    return if (request.style == NumberStyle.UNIT) measured(value, formatter, request) else text
+    return when {
+        named -> withCurrencyName(text, value, formatter, request.currency.orEmpty())
+        request.style == NumberStyle.UNIT -> measured(value, formatter, request)
+        else -> text
+    }
+}
+
+/**
+ * [number], as [formatter] wrote [value], followed or preceded by the name of the currency [code], in the plural form
+ * and the place Foundation gives it.
+ */
+private fun withCurrencyName(
+    number: String,
+    value: Double,
+    formatter: NSNumberFormatter,
+    code: String,
+): String {
+    val names = NSNumberFormatter()
+    // Foundation names the currency of the locale, not `currencyCode`, so the code has to be part of the locale.
+    val components = NSLocale.componentsFromLocaleIdentifier(formatter.locale.localeIdentifier)
+    val identifier = NSLocale.localeIdentifierFromComponents(components + (NSLocaleCurrencyCode to code))
+    names.locale = NSLocale(localeIdentifier = identifier)
+    names.numberStyle = NSNumberFormatterCurrencyPluralStyle
+    names.currencyCode = code
+
+    // The plural form is the one of the number as written, once rounded.
+    val written = formatter.numberFromString(number)?.doubleValue ?: value
+    val amount = if (written.isFinite()) abs(written) else 0.0
+    val sample = names.stringFromNumber(NSNumber.numberWithDouble(amount)) ?: fail("can't name $code")
+    val first = sample.indexOfFirst { it.isDigit() }
+    if (first < 0) fail("can't name $code")
+    return sample.replaceRange(first, sample.indexOfLast { it.isDigit() } + 1, number)
 }
 
 private fun applySign(
