@@ -79,7 +79,10 @@ public class PluralResolver(
     ): List<CldrPlurals.Rule>? {
         // i18next's placeholder language uses the English rules.
         val lng = if (code == "dev") "en" else code
-        return table[lng] ?: table[LanguageUtils().languagePart(lng)]
+        // `pt-pt` and `pt_PT` are `pt-PT`, which has rules of its own.
+        return table[lng]
+            ?: Bcp47.canonical(lng.replace('_', '-'))?.let(table::get)
+            ?: table[LanguageUtils().languagePart(lng)]
     }
 }
 
