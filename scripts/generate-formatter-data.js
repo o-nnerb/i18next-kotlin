@@ -42,7 +42,8 @@ pairs.forEach(function (two) {
 });
 
 var regions = pairs.map(function (p) { return p.toUpperCase(); }).concat(['001', '150', '419']);
-var scripts = ['Arab', 'Beng', 'Cyrl', 'Deva', 'Guru', 'Hans', 'Hant', 'Latn', 'Mtei', 'Olck', 'Tfng', 'Vaii'];
+var scripts = ['Adlm', 'Arab', 'Beng', 'Cyrl', 'Deva', 'Guru', 'Hans', 'Hant', 'Latn', 'Mtei', 'Olck', 'Orya', 'Telu',
+    'Tfng', 'Vaii'];
 var tags = [];
 languages.forEach(function (language) {
     var bases = [language];

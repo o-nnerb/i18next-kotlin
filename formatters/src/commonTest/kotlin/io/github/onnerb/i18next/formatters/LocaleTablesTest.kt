@@ -29,7 +29,7 @@ class LocaleTablesTest {
         assertEquals("anteontem", format("relativetime(range: day; numeric: auto)", -2, "pt-BR"))
         assertEquals("через 5 дней", format("relativetime(day)", 5, "ru"))
         assertEquals("через 2,5 дня", format("relativetime(day)", 2.5, "ru"))
-        assertEquals("en 2 min", format("relativetime(range: minute; style: short)", 2, "es-MX"))
+        assertEquals("en 2 días", format("relativetime(range: day; style: short)", 2, "es-MX"))
     }
 
     @Test
