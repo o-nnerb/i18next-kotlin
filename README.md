@@ -145,6 +145,9 @@ Numbers and dates are formatted by the platform (`java.text` and `java.time`, or
 | `short`, `medium`, `long`, `full` dates and times | yes | yes |
 | Any date skeleton | only those with the fields of a style, a single field, or the time | yes |
 
+The JVM and Android write every date in the Gregorian calendar, also in locales where Foundation uses another, such as
+`th-TH`, and the two group digits differently in a few locales (`hi-IN`, `es`, `pl`).
+
 A message that asks for what isn't available is shown as written, or goes to the `errorHandler`. Formatters of your own
 can be given in `IcuMessageFormat(formats = …)`, as `number` and `datetime`: they receive the `Intl` options of the
 style or skeleton.

@@ -16,6 +16,7 @@ import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSDateFormatterStyle
 import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.distantPast
 import platform.Foundation.knownTimeZoneNames
 import platform.Foundation.localTimeZone
 import platform.Foundation.timeIntervalSince1970
@@ -49,6 +50,14 @@ internal actual fun epochMilliseconds(
     time: CivilTime,
     zone: Zone?,
 ): Long {
+    // `NSCalendar` is Julian before 1582: the days are counted here, and the zone takes its offset away.
+    if (time.year < 1583) {
+        val seconds =
+            daysFromEpoch(time.year, time.month, time.day) * 86_400 +
+                time.hour * 3_600 + time.minute * 60 + time.second
+        val utc = NSDate.dateWithTimeIntervalSince1970(seconds.toDouble())
+        return (seconds - timeZone(zone).secondsFromGMTForDate(utc)) * 1_000 + time.millisecond
+    }
     val calendar = NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian)
     calendar.timeZone = timeZone(zone)
     val components = NSDateComponents()
@@ -80,6 +89,8 @@ internal actual fun formatDate(
     val format = NSDateFormatter()
     format.locale = localeOf(language)
     format.timeZone = timeZone(zone)
+    // `Intl` counts every date in the Gregorian calendar; Foundation turns to the Julian one before 1582.
+    format.gregorianStartDate = NSDate.distantPast
     val cycle = if (spec.hour12 == null) spec.hourCycle else null
     val symbol = mapOf("h11" to 'K', "h12" to 'h', "h23" to 'H', "h24" to 'k')[cycle]
 

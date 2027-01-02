@@ -342,4 +342,22 @@ class IcuMessageFormatTest {
         assertEquals("17:13", hour("EST"))
         assertEquals("17:13", hour("america/new_york"))
     }
+
+    @Test
+    fun roundsSmallValuesAndPadsSignificantOnes() {
+        assertEquals("1", format("{v, number, ::precision-integer rounding-mode-ceiling}", "v" to 0.05))
+        assertEquals("-1", format("{v, number, ::precision-integer rounding-mode-floor}", "v" to -0.05))
+        assertEquals("-0", format("{v, number, ::precision-integer rounding-mode-ceiling}", "v" to -0.05))
+        assertEquals("005.0", format("{v, number, ::integer-width/*000 @@}", "v" to 5))
+        val code = format("{v, number, ::currency/USD unit-width-short sign-accounting}", "v" to -5)
+        assertEquals("(USD 5.00)", code.replace('\u00A0', ' '))
+    }
+
+    @Test
+    fun countsOldDatesInTheGregorianCalendar() {
+        assertEquals("November 14, 1200", format("{v, date, long}", "v" to "1200-11-14"))
+        val style = mapOf("dateStyle" to JsonPrimitive("long"), "timeZone" to JsonPrimitive("UTC"))
+        val icu = IcuMessageFormat(IcuStyles(date = mapOf("s" to style)))
+        assertEquals("January 1, 1200", format("{v, date, s}", "v" to -24_298_876_800_000, icu = icu))
+    }
 }

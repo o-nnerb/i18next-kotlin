@@ -130,3 +130,18 @@ internal fun adjustingWidths(
         }
     }
 }
+
+/** Days from 1970-01-01 in the proleptic Gregorian calendar. */
+internal fun daysFromEpoch(
+    year: Int,
+    month: Int,
+    day: Int,
+): Long {
+    // Counted in years that start in March, so that the leap day is the last one.
+    val y = (if (month <= 2) year - 1 else year).toLong()
+    val era = y.floorDiv(400)
+    val yearOfEra = y - era * 400
+    val dayOfYear = (153 * ((month + 9) % 12) + 2) / 5 + day - 1
+    val dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+    return era * 146_097 + dayOfEra - 719_468
+}

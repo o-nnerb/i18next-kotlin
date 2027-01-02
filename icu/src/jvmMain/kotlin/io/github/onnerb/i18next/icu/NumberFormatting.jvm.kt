@@ -105,5 +105,13 @@ internal actual fun formatNumber(
     }
     format.maximumFractionDigits = fraction.last
     format.minimumFractionDigits = fraction.first
+    if (significant == null && decimal != null) {
+        // Rounded here: `DecimalFormat` gets `ceil`, `floor` and `expand` wrong for values that round to one digit.
+        // A value that rounds to zero goes back to being a double, which keeps its sign.
+        val shift = if (spec.style == NumberStyle.PERCENT) 2 else 0
+        val rounded = decimal.movePointRight(shift).setScale(fraction.last, spec.rounding.mode).movePointLeft(shift)
+        if (rounded.signum() == 0) return format.format(if (value < 0) -0.0 else 0.0)
+        decimal = rounded
+    }
     return decimal?.let { format.format(it) } ?: format.format(value)
 }

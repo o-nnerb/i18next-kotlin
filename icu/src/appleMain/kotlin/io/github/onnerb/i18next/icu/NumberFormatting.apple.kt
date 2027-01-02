@@ -71,11 +71,13 @@ internal actual fun formatNumber(
         when {
             spec.style == NumberStyle.DECIMAL -> NSNumberFormatterDecimalStyle
             spec.style == NumberStyle.PERCENT -> NSNumberFormatterPercentStyle
-            spec.showsCurrencyCode -> NSNumberFormatterCurrencyISOCodeStyle
             spec.accounting -> NSNumberFormatterCurrencyAccountingStyle
+            spec.showsCurrencyCode -> NSNumberFormatterCurrencyISOCodeStyle
             else -> NSNumberFormatterCurrencyStyle
         }
     spec.currency?.let { format.currencyCode = it }
+    // Accounting has no style of its own with the code: the code takes the place of the symbol.
+    if (spec.accounting && spec.showsCurrencyCode) format.currencySymbol = spec.currency + "\u00A0"
     val significant = spec.significant
     if (significant != null) {
         format.usesSignificantDigits = true
@@ -118,5 +120,18 @@ internal actual fun formatNumber(
         } else {
             NSNumber.numberWithDouble(value)
         }
-    return requireNotNull(format.stringFromNumber(number)) { "can't format $value" }
+    var text = requireNotNull(format.stringFromNumber(number)) { "can't format $value" }
+    // Foundation leaves the minimum of integer digits out when it counts significant ones: the number it rounded to is
+    // written again, with the decimals it showed.
+    if (significant != null && spec.minimumIntegerDigits > 1 && value.isFinite()) {
+        val rounded = requireNotNull(format.numberFromString(text)) { "can't format $value" }
+        val separator = text.indexOf(format.decimalSeparator)
+        val decimals = if (separator < 0) 0 else text.substring(separator + 1).count { it.isDigit() }
+        format.usesSignificantDigits = false
+        format.minimumIntegerDigits = spec.minimumIntegerDigits.toULong()
+        format.maximumFractionDigits = decimals.toULong()
+        format.minimumFractionDigits = decimals.toULong()
+        text = requireNotNull(format.stringFromNumber(rounded)) { "can't format $value" }
+    }
+    return text
 }
