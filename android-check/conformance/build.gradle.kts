@@ -40,6 +40,7 @@ val library: Configuration by configurations.creating {
 
 tasks.withType<KotlinCompile>().configureEach {
     friendPaths.from(library)
+    compilerOptions.optIn.add("io.github.onnerb.i18next.InternalI18nextApi")
 }
 
 dependencies {

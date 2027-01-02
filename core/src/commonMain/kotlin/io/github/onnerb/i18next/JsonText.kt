@@ -16,7 +16,8 @@ private const val LARGEST_EXACT_LONG = 9.007199254740992e15
  * What JavaScript's `String(value)` gives, which is what i18next puts into a translation: `null` is empty, arrays are
  * joined with commas, objects are `[object Object]`.
  */
-internal fun JsonElement.interpolationString(): String =
+@InternalI18nextApi
+public fun JsonElement.interpolationString(): String =
     when {
         this === JsonNull -> ""
         this is JsonObject -> "[object Object]"

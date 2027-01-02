@@ -220,7 +220,10 @@ internal class Translator(
         // An object or array: returned only with `returnObjects`, with every leaf translated in its own right.
         var holder = found
         if (found?.isTruthy != true && opt.hasDefaultValue) holder = defaultValue?.let(::JsonPrimitive)
-        val container = holder?.takeIf { it is JsonObject || (it is JsonArray && joinArrays == null) }
+        // A message format takes text only: objects and arrays come back as stored.
+        val handlesObjects = options.messageFormat == null
+        val container =
+            holder?.takeIf { handlesObjects && (it is JsonObject || (it is JsonArray && joinArrays == null)) }
 
         if (container != null && !returnObjects) {
             options.returnedObjectHandler?.let { handler ->
@@ -255,7 +258,7 @@ internal class Translator(
             )
         }
 
-        if (joinArrays != null && found is JsonArray) {
+        if (handlesObjects && joinArrays != null && found is JsonArray) {
             var joined = found.joinToString(joinArrays) { it.interpolationString() }
             if (joined.isNotEmpty()) joined = extend(joined, keys, opt, state, resolved)
             return done(JsonPrimitive(joined), resolved)
@@ -504,6 +507,8 @@ internal class Translator(
         val pluralSuffix = count?.let { i18n.plurals.suffix(it, code, opt.ordinal) }
         val context = opt.context?.takeIf { it.isNotEmpty() }
         val keys = mutableListOf(key)
+        // The message chooses the plural or context form itself.
+        if (options.messageFormat != null) return keys
 
         fun addPlurals(base: String) {
             if (pluralSuffix == null) return
@@ -542,7 +547,10 @@ internal class Translator(
         return Interpolator(options.interpolation, options.keySeparator, onMissing)
     }
 
-    /** Interpolates and nests, then runs the post-processors, which also see texts that skip interpolation. */
+    /**
+     * Formats the text (with the message format, or by interpolating and nesting), then runs the post-processors, which
+     * also see texts that skip interpolation.
+     */
     private fun extend(
         text: String,
         keys: List<String>,
@@ -550,9 +558,28 @@ internal class Translator(
         state: CallState,
         resolved: Resolved,
     ): String {
-        val output = if (opt.skipInterpolation) text else interpolate(text, keys, opt, state, resolved.usedLng)
+        val messageFormat = options.messageFormat
+        val output =
+            when {
+                messageFormat != null -> messageFormat.format(text, messageContext(opt, state, resolved))
+                opt.skipInterpolation -> text
+                else -> interpolate(text, keys, opt, state, resolved.usedLng)
+            }
         return postProcess(output, keys, opt, state, resolved)
     }
+
+    private fun messageContext(
+        opt: TranslationOptions,
+        state: CallState,
+        resolved: Resolved,
+    ): MessageContext =
+        MessageContext(
+            key = resolved.usedKey,
+            namespace = resolved.usedNS,
+            language = opt.lng ?: state.language ?: resolved.usedLng,
+            values = options.interpolation.defaultVariables + opt.data(),
+            options = opt,
+        )
 
     private fun postProcess(
         text: String,

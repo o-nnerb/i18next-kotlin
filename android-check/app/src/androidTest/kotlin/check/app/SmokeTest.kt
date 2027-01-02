@@ -25,6 +25,13 @@ class SmokeTest {
     }
 
     @Test
+    fun formatsIcuMessagesInAShrunkApp() {
+        val numbers = listOf("1,500 files", "€1,234.50", "25%", "USD 1,234.50")
+        val dates = listOf("November 14, 2023", "11/14/2023", "12:30", "November")
+        assertEquals(numbers + dates, Smoke.formatMessages())
+    }
+
+    @Test
     fun formatsWithTheLocaleDataOfAndroid() {
         assertEquals(
             listOf(
