@@ -19,9 +19,6 @@ import io.github.onnerb.i18next.I18next
  * to do it, leaves the value as it was. Numbers and dates come from each system's locale data, so they can differ a
  * little between platforms and versions (spaces, symbols, punctuation); so can the number inside a relative time.
  *
- * With `currencyDisplay: name` the name takes the plural form Foundation gives the amount written with the decimals
- * of its currency: in English, one euro with `maximumFractionDigits: 0` reads "1 euros".
- *
  * | | JVM and Android | iOS and macOS |
  * | --- | --- | --- |
  * | `number`, `currency` | yes | yes |

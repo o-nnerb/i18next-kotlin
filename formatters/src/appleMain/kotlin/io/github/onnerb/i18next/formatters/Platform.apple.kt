@@ -13,8 +13,8 @@ import platform.Foundation.NSDateFormatterLongStyle
 import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDateFormatterShortStyle
+import platform.Foundation.NSDecimalNumber
 import platform.Foundation.NSLocale
-import platform.Foundation.NSLocaleCurrencyCode
 import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterCurrencyAccountingStyle
@@ -111,7 +111,7 @@ internal actual fun platformNumber(
     }
     if (request.sign != SignDisplay.AUTO) applySign(formatter, value, request.sign)
 
-    val text = formatter.stringFromNumber(NSNumber.numberWithDouble(value)) ?: fail("can't format $value")
+    val text = formatter.stringFromNumber(exact(value)) ?: fail("can't format $value")
     return when {
         named -> withCurrencyName(text, value, formatter, request.currency.orEmpty())
         request.style == NumberStyle.UNIT -> measured(value, formatter, request)
@@ -120,8 +120,8 @@ internal actual fun platformNumber(
 }
 
 /**
- * [number], as [formatter] wrote [value], followed or preceded by the name of the currency [code], in the plural form
- * and the place Foundation gives it.
+ * [number], as [formatter] wrote [value], with the name of the currency [code] in the plural form of what was written,
+ * on the side of the number Foundation puts it.
  */
 private fun withCurrencyName(
     number: String,
@@ -129,21 +129,56 @@ private fun withCurrencyName(
     formatter: NSNumberFormatter,
     code: String,
 ): String {
-    val names = NSNumberFormatter()
-    // Foundation names the currency of the locale, not `currencyCode`, so the code has to be part of the locale.
-    val components = NSLocale.componentsFromLocaleIdentifier(formatter.locale.localeIdentifier)
-    val identifier = NSLocale.localeIdentifierFromComponents(components + (NSLocaleCurrencyCode to code))
-    names.locale = NSLocale(localeIdentifier = identifier)
-    names.numberStyle = NSNumberFormatterCurrencyPluralStyle
-    names.currencyCode = code
-
-    // The plural form is the one of the number as written, once rounded.
-    val written = formatter.numberFromString(number)?.doubleValue ?: value
-    val amount = if (written.isFinite()) abs(written) else 0.0
-    val sample = names.stringFromNumber(NSNumber.numberWithDouble(amount)) ?: fail("can't name $code")
+    val style = NSNumberFormatter()
+    style.locale = formatter.locale
+    style.numberStyle = NSNumberFormatterCurrencyPluralStyle
+    // Only the side and the spacing come from this sample: its name is the one of the locale's currency.
+    val sample = style.stringFromNumber(NSNumber.numberWithDouble(2.0)) ?: fail("can't name $code")
     val first = sample.indexOfFirst { it.isDigit() }
     if (first < 0) fail("can't name $code")
-    return sample.replaceRange(first, sample.indexOfLast { it.isDigit() } + 1, number)
+    val before = sample.substring(0, first)
+    val after = sample.substring(sample.indexOfLast { it.isDigit() } + 1)
+
+    // A pattern with `¤¤¤` writes the name of `currencyCode`, in the plural form of the digits it writes.
+    val names = NSNumberFormatter()
+    names.locale = formatter.locale
+    names.numberStyle = NSNumberFormatterDecimalStyle
+    names.currencyCode = code
+    names.positiveFormat = "0 \u00A4\u00A4\u00A4"
+    // The name is asked for the amount without its sign, which turns rounding up into rounding down.
+    names.roundingMode =
+        when {
+            value >= 0 -> formatter.roundingMode
+            formatter.roundingMode == NSNumberFormatterRoundCeiling -> NSNumberFormatterRoundFloor
+            formatter.roundingMode == NSNumberFormatterRoundFloor -> NSNumberFormatterRoundCeiling
+            else -> formatter.roundingMode
+        }
+    if (formatter.usesSignificantDigits) {
+        names.usesSignificantDigits = true
+        names.maximumSignificantDigits = formatter.maximumSignificantDigits
+        names.minimumSignificantDigits = formatter.minimumSignificantDigits
+    } else {
+        names.maximumFractionDigits = formatter.maximumFractionDigits
+        names.minimumFractionDigits = formatter.minimumFractionDigits
+    }
+    val amount = if (value.isFinite()) abs(value) else 0.0
+    val name = names.stringFromNumber(exact(amount))?.substringAfter(' ') ?: fail("can't name $code")
+    return if (before.any { it.isLetter() }) {
+        name + before.takeLastWhile { it.isWhitespace() } + number
+    } else {
+        number + after.takeWhile { it.isWhitespace() } + name
+    }
+}
+
+/**
+ * The shortest digits that read back as [value], which are what `Intl` rounds: as a `Double`, 83.335 is a little less
+ * and would round down.
+ */
+private fun exact(value: Double): NSNumber {
+    if (!value.isFinite() || value == 0.0) return NSNumber.numberWithDouble(value)
+    // A magnitude beyond `NSDecimalNumber` reads as NaN.
+    val decimal = NSDecimalNumber(string = value.toString())
+    return if (decimal.doubleValue.isNaN()) NSNumber.numberWithDouble(value) else decimal
 }
 
 private fun applySign(
@@ -162,7 +197,7 @@ private fun applySign(
     formatter.negativeSuffix = affixes.positiveSuffix
     // What the number and zero read as without a sign tells whether it rounded to zero.
     val zero =
-        formatter.stringFromNumber(NSNumber.numberWithDouble(abs(value))) ==
+        formatter.stringFromNumber(exact(abs(value))) ==
             formatter.stringFromNumber(NSNumber.numberWithDouble(0.0))
     val chosen = affixes.forSign(sign, zero, formatter.minusSign, formatter.plusSign)
     formatter.positivePrefix = chosen.positivePrefix

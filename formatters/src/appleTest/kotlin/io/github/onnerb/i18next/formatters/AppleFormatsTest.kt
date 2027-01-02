@@ -79,6 +79,32 @@ class AppleFormatsTest {
     }
 
     @Test
+    fun currencyNamesTakeThePluralOfTheNumberAsWritten() {
+        fun named(
+            code: String,
+            value: Number,
+            language: String = "en-US",
+            options: String = "",
+        ) = format("currency(currency: $code; currencyDisplay: name$options)", value, language)
+
+        assertEquals("1 euro", named("EUR", 1, options = "; maximumFractionDigits: 0"))
+        assertEquals("1.00 Pakistani rupees", named("PKR", 1))
+        assertEquals("-1 euro", named("EUR", -1.5, options = "; maximumFractionDigits: 0; roundingMode: ceil"))
+        // Names with digits of their own.
+        assertEquals("2.00 Venezuelan bolívars (2008–2018)", named("VEF", 2))
+        // The name comes before the number in Swahili.
+        assertEquals("yuro 2.00", named("EUR", 2, "sw"))
+    }
+
+    @Test
+    fun roundsTheShortestDigitsOfTheNumber() {
+        assertEquals("€83.34", format("currency(currency: EUR)", 83.335))
+        assertEquals("902.94", format("number(maximumFractionDigits: 2)", 902.935))
+        assertEquals("8.34", format("number(maximumFractionDigits: 2; roundingMode: halfEven)", 8.345))
+        assertEquals("8.345", format("number(maximumSignificantDigits: 17)", 8.345))
+    }
+
+    @Test
     fun currencyNamesAndAccounting() {
         assertEquals("2.00 US dollars", format("number(style: currency; currency: USD; currencyDisplay: name)", 2))
         assertEquals("($2.00)", format("number(style: currency; currency: USD; currencySign: accounting)", -2))
