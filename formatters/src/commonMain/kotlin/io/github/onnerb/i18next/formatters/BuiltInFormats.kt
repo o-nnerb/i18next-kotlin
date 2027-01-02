@@ -18,6 +18,8 @@ import io.github.onnerb.i18next.I18next
  * A formatter that can't do what it is asked, because the value or an option is invalid or the platform has no way
  * to do it, leaves the value as it was. Numbers and dates come from each system's locale data, so they can differ a
  * little between platforms and versions (spaces, symbols, punctuation); so can the number inside a relative time.
+ * The JVM and Android write every date in the Gregorian calendar, which Foundation doesn't for locales such as
+ * `th-TH`, and on JDK 19 and newer some sets of fields (`dayPeriod`, `fractionalSecondDigits`) have no pattern.
  *
  * | | JVM and Android | iOS and macOS |
  * | --- | --- | --- |

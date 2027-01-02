@@ -117,6 +117,16 @@ class AppleFormatsTest {
     }
 
     @Test
+    fun readsZonesInAnyCaseAndKeepsSignsOfNaN() {
+        assertEquals("5:13 PM", format("datetime(timeStyle: short; timeZone: america/new_york)", 1_700_000_000_000))
+        assertEquals("NaN%", format("number(style: percent)", "NaN"))
+        assertEquals("9,007,199,254,740,991", format("number", 9_007_199_254_740_991))
+        assertEquals("1.0E300", format("number(style: unit; unit: meter)", "1.0E300"))
+        assertEquals("November 14, 1200", format("datetime(dateStyle: long; timeZone: UTC)", "1200-11-14T00:00:00Z"))
+        assertEquals("November 14, 1200", format("datetime(dateStyle: long)", "1200-11-14"))
+    }
+
+    @Test
     fun currencyNamesAndAccounting() {
         assertEquals("2.00 US dollars", format("number(style: currency; currency: USD; currencyDisplay: name)", 2))
         assertEquals("($2.00)", format("number(style: currency; currency: USD; currencySign: accounting)", -2))

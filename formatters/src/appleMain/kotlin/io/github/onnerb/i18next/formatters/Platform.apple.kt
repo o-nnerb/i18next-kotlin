@@ -36,6 +36,8 @@ import platform.Foundation.componentsFromLocaleIdentifier
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.defaultTimeZone
+import platform.Foundation.distantPast
+import platform.Foundation.knownTimeZoneNames
 import platform.Foundation.localeIdentifier
 import platform.Foundation.localeIdentifierFromComponents
 import platform.Foundation.numberWithDouble
@@ -132,7 +134,9 @@ internal actual fun platformNumber(
     }
     if (request.sign != SignDisplay.AUTO) applySign(formatter, value, request.sign)
 
-    val text = formatter.stringFromNumber(exact(value)) ?: fail("can't format $value")
+    var text = formatter.stringFromNumber(exact(value)) ?: fail("can't format $value")
+    // As `Intl`, NaN keeps the percent sign or the currency, which Foundation leaves out.
+    if (value.isNaN() && !named) text = formatter.positivePrefix + text + formatter.positiveSuffix
     return when {
         named -> withCurrencyName(text, value, formatter, request.currency.orEmpty())
         request.style == NumberStyle.UNIT -> measured(value, formatter, request)
@@ -246,6 +250,8 @@ internal actual fun platformDateTime(
     formatter.locale = locale
     val zone = request.timeZone?.let(::timeZone) ?: NSTimeZone.defaultTimeZone
     formatter.timeZone = zone
+    // `Intl` counts every date in the Gregorian calendar; Foundation turns to the Julian one before 1582.
+    formatter.gregorianStartDate = NSDate.distantPast
     val date =
         when (input) {
             is DateInput.Instant -> NSDate.dateWithTimeIntervalSince1970(input.epochMilliseconds / 1000.0)
@@ -292,7 +298,9 @@ private fun timeZone(name: String): NSTimeZone {
             NSTimeZone.timeZoneForSecondsFromGMT((if (name.startsWith('-')) -seconds else seconds).toLong())
         } else {
             // Foundation's "UTC" is the Greenwich zone, which names itself "GMT".
-            NSTimeZone.timeZoneWithName(if (name == "UTC") "Etc/UTC" else name)
+            // `Intl` reads the names of zones in any case.
+            val known = NSTimeZone.knownTimeZoneNames.map { it as String }.firstOrNull { it.equals(name, true) }
+            NSTimeZone.timeZoneWithName(if (name == "UTC") "Etc/UTC" else known ?: name)
                 ?: NSTimeZone.timeZoneWithAbbreviation(name)
         }
     return zone ?: fail("invalid time zone $name")
@@ -302,6 +310,15 @@ private fun local(
     input: DateInput.Local,
     zone: NSTimeZone,
 ): NSDate {
+    // `NSCalendar` is Julian before 1582: the days are counted here, and the zone takes its offset away.
+    if (input.year < 1583) {
+        val seconds =
+            daysFromEpoch(input.year, input.month, input.day) * 86_400 +
+                input.hour * 3_600 + input.minute * 60 + input.second
+        val utc = NSDate.dateWithTimeIntervalSince1970(seconds + input.millisecond / 1000.0)
+        val offset = zone.secondsFromGMTForDate(utc)
+        return NSDate.dateWithTimeIntervalSince1970(seconds - offset + input.millisecond / 1000.0)
+    }
     val calendar = NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian)
     calendar.timeZone = zone
     val components = NSDateComponents()
