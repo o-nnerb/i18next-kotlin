@@ -91,6 +91,9 @@ internal object PlatformDateFormat : Format {
             return given
         }
 
+        for (name in listOf("dayPeriod", "fractionalSecondDigits")) {
+            require(text(name) == null) { "$name is not supported" }
+        }
         val styles = arrayOf("full", "long", "medium", "short")
         val widths = arrayOf("long", "short", "narrow")
         val numeric = arrayOf("numeric", "2-digit")
