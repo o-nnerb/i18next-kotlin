@@ -18,6 +18,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonElement
 import platform.Foundation.HTTPMethod
+import platform.Foundation.NSCachedURLResponse
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSHTTPURLResponse
@@ -85,7 +86,6 @@ public class HttpBackend(
 ) : Backend {
     private val headers: Map<String, String> = headers.toMap()
     private val copies = cacheDirectory?.let(::LastGoodCopies)
-    private val cache: NSURLCache?
     private val delegate: Delegate
     private val session: NSURLSession
 
@@ -103,7 +103,7 @@ public class HttpBackend(
         configuration.HTTPCookieStorage = null
         configuration.HTTPShouldSetCookies = false
         configuration.URLCredentialStorage = null
-        cache =
+        configuration.URLCache =
             cacheDirectory?.let {
                 NSURLCache(
                     memoryCapacity = MEMORY_CACHE_BYTES.convert(),
@@ -111,7 +111,6 @@ public class HttpBackend(
                     directoryURL = NSURL.fileURLWithPath(it, isDirectory = true),
                 )
             }
-        configuration.URLCache = cache
         delegate = Delegate(checkNotNull(base), this.headers, maximumResponseBytes)
         session = NSURLSession.sessionWithConfiguration(configuration, delegate, null)
     }
@@ -135,10 +134,6 @@ public class HttpBackend(
             copy(key) ?: throw error
         } catch (error: BackendNotFoundException) {
             copies?.drop(key)
-            throw error
-        } catch (error: HttpInvalidResponseException) {
-            // Or it would be read again from the HTTP cache for as long as it is fresh.
-            cache?.removeCachedResponseForRequest(request)
             throw error
         }
     }
@@ -296,6 +291,26 @@ public class HttpBackend(
             } else {
                 exchange.chunks.add(didReceiveData.toByteArray())
             }
+        }
+
+        // What can't be read stays out of the cache, or it would be read again for as long as it is fresh. Removing it
+        // afterwards isn't enough: the removal doesn't take effect at once.
+        override fun URLSession(
+            session: NSURLSession,
+            dataTask: NSURLSessionDataTask,
+            willCacheResponse: NSCachedURLResponse,
+            completionHandler: (NSCachedURLResponse?) -> Unit,
+        ) {
+            val status = (willCacheResponse.response as? NSHTTPURLResponse)?.statusCode?.toInt()
+            val isUnreadable =
+                status in 200..299 &&
+                    try {
+                        parseBundle(willCacheResponse.data.toByteArray().decodeToString())
+                        false
+                    } catch (_: HttpInvalidResponseException) {
+                        true
+                    }
+            completionHandler(if (isUnreadable) null else willCacheResponse)
         }
 
         override fun URLSession(
