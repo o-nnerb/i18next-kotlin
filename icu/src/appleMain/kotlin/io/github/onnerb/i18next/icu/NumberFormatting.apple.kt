@@ -19,11 +19,24 @@ import platform.Foundation.NSNumberFormatterRoundHalfDown
 import platform.Foundation.NSNumberFormatterRoundHalfEven
 import platform.Foundation.NSNumberFormatterRoundHalfUp
 import platform.Foundation.NSNumberFormatterRoundUp
+import platform.Foundation.componentsFromLocaleIdentifier
 import platform.Foundation.currentLocale
+import platform.Foundation.localeIdentifierFromComponents
 import platform.Foundation.numberWithDouble
 
 internal fun localeOf(language: String?): NSLocale =
-    if (language.isNullOrEmpty()) NSLocale.currentLocale else NSLocale(localeIdentifier = language)
+    when {
+        language.isNullOrEmpty() -> NSLocale.currentLocale
+
+        // Foundation can't format with some `-u-` extensions, such as `-u-nu-latn`, unless they are written its way,
+        // as `@numbers=latn`.
+        language.contains("-u-", ignoreCase = true) -> NSLocale(localeIdentifier = keywordForm(language))
+
+        else -> NSLocale(localeIdentifier = language)
+    }
+
+private fun keywordForm(language: String): String =
+    NSLocale.localeIdentifierFromComponents(NSLocale.componentsFromLocaleIdentifier(language))
 
 internal actual fun formatNumber(
     value: Double,
@@ -78,9 +91,11 @@ internal actual fun formatNumber(
     // number has no infinity, nor a negative zero.
     val number =
         if (value.isFinite() && value != 0.0) {
-            NSDecimalNumber(string = value.toString())
+            // A magnitude beyond `NSDecimalNumber` reads as NaN.
+            NSDecimalNumber(string = value.toString()).takeUnless { it.doubleValue.isNaN() }
+                ?: NSNumber.numberWithDouble(value)
         } else {
             NSNumber.numberWithDouble(value)
         }
-    return format.stringFromNumber(number).orEmpty()
+    return requireNotNull(format.stringFromNumber(number)) { "can't format $value" }
 }

@@ -267,4 +267,73 @@ class IcuMessageFormatTest {
             }
         assertEquals("2.000 arquivos de Ana", i18n.t("files", "count" to 2000, "name" to "Ana"))
     }
+
+    @Test
+    fun formatsWithUnicodeExtensionsInTheLanguage() {
+        assertEquals("1.234,5", format("{v, number}", "v" to 1234.5, language = "de-DE-u-nu-latn"))
+    }
+
+    @Test
+    fun ignoresWhatSeparatesTheFieldsOfADateSkeleton() {
+        val date = "v" to "2023-11-14T22:13:00"
+        assertEquals("11/14/2023", format("{v, date, ::yyyy-MM-dd}", date))
+        assertEquals("22:13", format("{v, date, ::HH:mm}", date))
+    }
+
+    @Test
+    fun countsTheHoursOfATimeStyleAsAsked() {
+        fun time(
+            hour12: Boolean,
+            language: String,
+        ): String {
+            val style = mapOf("timeStyle" to JsonPrimitive("short"), "hour12" to JsonPrimitive(hour12))
+            val icu = IcuMessageFormat(IcuStyles(time = mapOf("s" to style)))
+            return format("{v, time, s}", "v" to "2023-11-14T22:13:00", language = language, icu = icu)
+        }
+        assertEquals("22:13", time(false, "en"))
+        assertEquals(
+            "10:13 PM",
+            time(true, "de")
+                .replace('\u202F', ' ')
+                .replace('\u00A0', ' ')
+                .uppercase()
+                .replace(".", "")
+                .replace("NACHM", "PM"),
+        )
+    }
+
+    @Test
+    fun countsTwelveHoursWhereTheLocaleQuotesAnH() {
+        val text = format("{v, time, ::hm}", "v" to "2023-11-14T22:13:00", language = "fr-CA")
+        assertEquals(true, "10" in text && "22" !in text, text)
+    }
+
+    @Test
+    fun writesACurrencyItDoesNotKnowAsItsCode() {
+        val text = format("{v, number, ::currency/XYZ}", "v" to 3)
+        assertEquals("XYZ 3.00", text.replace('\u00A0', ' '))
+    }
+
+    @Test
+    fun keepsNumbersAndZerosAtTheEdges() {
+        assertEquals("0.00%", format("{v, number, ::percent @@@}", "v" to 0))
+        assertEquals(false, "NaN" in format("{v, number}", "v" to 1e130))
+    }
+
+    @Test
+    fun readsTimeZonesAsIntlDoes() {
+        fun hour(zone: String): String {
+            val style =
+                mapOf(
+                    "hour" to JsonPrimitive("2-digit"),
+                    "minute" to JsonPrimitive("2-digit"),
+                    "hourCycle" to JsonPrimitive("h23"),
+                    "timeZone" to JsonPrimitive(zone),
+                )
+            val icu = IcuMessageFormat(IcuStyles(time = mapOf("s" to style)))
+            return format("{v, time, s}", "v" to 1_700_000_000_000, icu = icu)
+        }
+        assertEquals("17:13", hour("EST"))
+        assertEquals("17:13", hour("america/new_york"))
+    }
 }

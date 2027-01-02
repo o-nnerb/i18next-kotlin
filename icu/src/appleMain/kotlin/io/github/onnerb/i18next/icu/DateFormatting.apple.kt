@@ -16,6 +16,7 @@ import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSDateFormatterStyle
 import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.knownTimeZoneNames
 import platform.Foundation.localTimeZone
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.timeZoneForSecondsFromGMT
@@ -35,7 +36,10 @@ private fun timeZone(zone: Zone?): NSTimeZone =
         is Zone.Named -> {
             // `Intl` treats UTC and GMT as one zone, "UTC"; Foundation's "UTC" is the Greenwich zone instead.
             val isUtc = zone.name.lowercase() in setOf("utc", "gmt", "etc/utc", "etc/gmt")
-            requireNotNull(NSTimeZone.timeZoneWithName(if (isUtc) "Etc/UTC" else zone.name)) {
+            // `Intl` reads the names of zones in any case.
+            val name =
+                NSTimeZone.knownTimeZoneNames.firstOrNull { (it as String).equals(zone.name, ignoreCase = true) }
+            requireNotNull(NSTimeZone.timeZoneWithName(if (isUtc) "Etc/UTC" else name as String? ?: zone.name)) {
                 "invalid time zone ${zone.name}"
             }
         }
@@ -82,6 +86,17 @@ internal actual fun formatDate(
     if (spec.dateStyle != null || spec.timeStyle != null) {
         format.dateStyle = style(spec.dateStyle)
         format.timeStyle = style(spec.timeStyle)
+        val hour12 = spec.hour12 ?: symbol?.let { it == 'K' || it == 'h' }
+        if (spec.timeStyle != null && hour12 != null) {
+            val timeOnly = NSDateFormatter()
+            timeOnly.locale = format.locale
+            timeOnly.dateStyle = NSDateFormatterNoStyle
+            timeOnly.timeStyle = style(spec.timeStyle)
+            format.dateFormat =
+                withHourCycle(format.dateFormat, timeOnly.dateFormat, hour12, symbol) {
+                    NSDateFormatter.dateFormatFromTemplate(it, options = 0u, locale = format.locale)
+                }
+        }
     } else {
         format.setLocalizedDateFormatFromTemplate(template(spec, symbol))
         if (spec.hour == "2-digit") format.dateFormat = paddingHour(format.dateFormat)
@@ -130,35 +145,4 @@ private fun template(
             "long" -> "zzzz"
             else -> ""
         }
-}
-
-private fun replacingHour(
-    pattern: String,
-    symbol: Char,
-): String {
-    var quoted = false
-    return buildString {
-        for (character in pattern) {
-            if (character == '\'') quoted = !quoted
-            append(if (!quoted && character in "hHkK") symbol else character)
-        }
-    }
-}
-
-// Foundation turns `hh` in a template into the locale's own hour width; `Intl` keeps the two digits.
-private fun paddingHour(pattern: String): String {
-    var quoted = false
-    var padded = false
-    return buildString {
-        for ((index, character) in pattern.withIndex()) {
-            if (character == '\'') quoted = !quoted
-            append(character)
-            if (!quoted && !padded && character in "hHkK") {
-                if (pattern.getOrNull(index - 1) != character && pattern.getOrNull(index + 1) != character) {
-                    append(character)
-                }
-                padded = true
-            }
-        }
-    }
 }
