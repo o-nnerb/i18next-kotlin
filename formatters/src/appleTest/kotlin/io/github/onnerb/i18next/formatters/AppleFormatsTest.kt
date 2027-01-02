@@ -55,6 +55,30 @@ class AppleFormatsTest {
     }
 
     @Test
+    fun unicodeExtensionsOfTheLanguage() {
+        assertEquals("1.234,5", format("number", 1234.5, "de-DE-u-nu-latn"))
+        assertEquals("1,234.5", format("number", 1234.5, "en-US-u-nu-latn"))
+        assertEquals("-๑,๒๓๔.๕", format("number", -1234.5, "th-TH-u-nu-thai"))
+        assertEquals("$2.00", format("currency(USD)", 2, "en-US-u-nu-latn"))
+        assertEquals(
+            "1.234,50 Britische Pfund",
+            format("number(style: currency; currency: GBP; currencyDisplay: name)", 1234.5, "de-DE-u-nu-latn"),
+        )
+        assertEquals(
+            "January 1, 2027",
+            format("datetime(dateStyle: long; timeZone: UTC)", "2027-01-01T00:00:00Z", "en-US-u-nu-latn"),
+        )
+        assertEquals(
+            "00:00",
+            format(
+                "datetime(hour: 2-digit; minute: 2-digit; timeZone: UTC)",
+                "2027-01-01T00:00:00Z",
+                "en-US-u-nu-latn-hc-h23",
+            ),
+        )
+    }
+
+    @Test
     fun currencyNamesAndAccounting() {
         assertEquals("2.00 US dollars", format("number(style: currency; currency: USD; currencyDisplay: name)", 2))
         assertEquals("($2.00)", format("number(style: currency; currency: USD; currencySign: accounting)", -2))
