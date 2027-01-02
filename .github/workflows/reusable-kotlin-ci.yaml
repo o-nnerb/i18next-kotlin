@@ -607,6 +607,16 @@ jobs:
           read -r -a tasks <<< "$GRADLE_TASKS $TEST_ARGS $GRADLE_DEBUG"
           ./gradlew "${tasks[@]}"
 
+      # Annotations and a summary only: no check run, so the workflow needs no write permission.
+      - name: 🧪 Test Report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6.7.1
+        with:
+          report_paths: '**/build/test-results/**/TEST-*.xml'
+          check_name: ${{ matrix.name }} tests
+          annotate_only: true
+          detailed_summary: true
+
       - name: 📤 Upload Test Reports
         if: failure()
         uses: actions/upload-artifact@v7.0.2
