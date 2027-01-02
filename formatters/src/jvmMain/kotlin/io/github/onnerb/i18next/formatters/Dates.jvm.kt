@@ -25,8 +25,10 @@ internal actual fun platformDateTime(
 ): String {
     val locale = localeOf(language)
     val zone =
-        request.timeZone?.let {
-            runCatching { ZoneId.of(it, ZoneId.SHORT_IDS) }.getOrNull() ?: fail("invalid time zone $it")
+        request.timeZone?.let { given ->
+            // `Intl` reads the names of zones in any case.
+            val name = ZoneId.getAvailableZoneIds().firstOrNull { it.equals(given, ignoreCase = true) } ?: given
+            runCatching { ZoneId.of(name, ZoneId.SHORT_IDS) }.getOrNull() ?: fail("invalid time zone $given")
         } ?: ZoneId.systemDefault()
     val instant =
         when (input) {
@@ -135,6 +137,9 @@ private object Skeletons {
     ): String? {
         android?.let { return it.invoke(null, locale, skeleton) as String }
         val method = jdk ?: return null
+        // A minute or a second alone is the same everywhere, and no locale data lists it.
+        if (skeleton in setOf("m", "mm", "s", "ss")) return skeleton
+        fullDate(skeleton, locale)?.let { return it }
 
         fun lookUp(fields: String): String? =
             runCatching { method.invoke(null, fields, IsoChronology.INSTANCE, locale) as String }.getOrNull()
@@ -159,6 +164,24 @@ private object Skeletons {
                 datePattern ?: timePattern ?: return null
             }
         return adjustingWidths(pattern, skeleton)
+    }
+
+    /**
+     * The locale's long, medium or full date for a month written in words. The JDK's lookup answers some of these with
+     * a numeric month (`pt-PT`, `bg`, `lt`) or without the words around it (`es-ES`).
+     */
+    private fun fullDate(
+        skeleton: String,
+        locale: Locale,
+    ): String? {
+        val style =
+            when (skeleton) {
+                "yMMMMd" -> FormatStyle.LONG
+                "yMMMMEEEEd" -> FormatStyle.FULL
+                "yMMMd" -> FormatStyle.MEDIUM
+                else -> return null
+            }
+        return stylePattern(style, null, locale).takeIf { "MMM" in it }
     }
 
     /** [date] and [time] put together as the locale does it for its styles. */

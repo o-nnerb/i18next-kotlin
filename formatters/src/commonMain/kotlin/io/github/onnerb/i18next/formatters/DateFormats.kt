@@ -214,7 +214,7 @@ private fun daysIn(
     }
 
 /** Days from 1970-01-01 in the proleptic Gregorian calendar. */
-private fun daysFromEpoch(
+internal fun daysFromEpoch(
     year: Int,
     month: Int,
     day: Int,
