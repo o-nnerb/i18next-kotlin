@@ -77,7 +77,7 @@ private fun pattern(
         var pattern = localized(date, time, locale)
         if (time != null) {
             val own = localized(null, time, locale)
-            pattern = withCycle(pattern, own, spec, if (time == FormatStyle.SHORT) "" else ":ss")
+            pattern = withCycle(pattern, own, spec, if (time == FormatStyle.SHORT) "" else ":ss", locale)
         }
         return pattern + zone
     }
@@ -104,7 +104,7 @@ private fun pattern(
     val timeStyle = if (spec.second == null) FormatStyle.SHORT else FormatStyle.MEDIUM
     var pattern = localized(dateStyle, timeStyle, locale)
     val seconds = if (spec.second == null) "" else ":ss"
-    pattern = withCycle(pattern, localized(null, timeStyle, locale), spec, seconds)
+    pattern = withCycle(pattern, localized(null, timeStyle, locale), spec, seconds, locale)
     val date = if (dateStyle != null) adjusted(localized(dateStyle, null, locale), spec) else null
     if (date != null) pattern = pattern.replace(localized(dateStyle, null, locale), date)
     return pattern + zone
@@ -116,6 +116,7 @@ private fun withCycle(
     own: String,
     spec: DateSpec,
     seconds: String,
+    locale: Locale,
 ): String {
     val cycle = spec.hour12?.let { if (it) "h12" else "h23" } ?: spec.hourCycle ?: return pattern
     val wanted =
@@ -123,13 +124,24 @@ private fun withCycle(
             "h23" -> "HH:mm$seconds"
             "h24" -> "kk:mm$seconds"
             "h11" -> "K:mm$seconds a"
-            else -> "h:mm$seconds a"
+            else -> twelveHours(locale, seconds)
         }
     // The locale's own pattern is kept when it already counts the hours that way. Quoted words don't count: the `h`
     // of `HH 'h' mm` in `fr-CA` is one.
     val symbol = mapOf("h11" to 'K', "h12" to 'h', "h23" to 'H', "h24" to 'k').getValue(cycle)
     return if (symbol in patternFields(own)) pattern else pattern.replace(own, wanted)
 }
+
+// Japanese, Chinese and Korean say the part of the day before the time.
+private fun twelveHours(
+    locale: Locale,
+    seconds: String,
+): String =
+    when (locale.language) {
+        "ja", "zh" -> "ah:mm$seconds"
+        "ko" -> "a h:mm$seconds"
+        else -> "h:mm$seconds a"
+    }
 
 private fun dateStyle(spec: DateSpec): FormatStyle? {
     if (spec.era != null || spec.year == null || spec.month == null || spec.day == null) return null
