@@ -21,6 +21,7 @@ import platform.posix.AF_INET
 import platform.posix.SOCK_STREAM
 import platform.posix.accept
 import platform.posix.bind
+import platform.posix.connect
 import platform.posix.getsockname
 import platform.posix.listen
 import platform.posix.recv
@@ -28,6 +29,7 @@ import platform.posix.send
 import platform.posix.sockaddr_in
 import platform.posix.socket
 import platform.posix.usleep
+import kotlin.native.concurrent.Future
 import kotlin.native.concurrent.ObsoleteWorkersApi
 import kotlin.native.concurrent.TransferMode
 import kotlin.native.concurrent.Worker
@@ -52,6 +54,7 @@ internal actual class TestServer {
     private val listener = socket(AF_INET, SOCK_STREAM, 0)
     private val port: Int
     private val worker = Worker.start()
+    private val serving: Future<Unit>
 
     init {
         check(listener >= 0) { "no socket" }
@@ -69,7 +72,7 @@ internal actual class TestServer {
                 val raw = address.sin_port.toInt()
                 ((raw and 0xFF) shl 8) or ((raw shr 8) and 0xFF)
             }
-        worker.execute(TransferMode.SAFE, { this }) { it.serve() }
+        serving = worker.execute(TransferMode.SAFE, { this }) { it.serve() }
     }
 
     actual fun url(path: String): String = "http://127.0.0.1:$port$path"
@@ -95,14 +98,30 @@ internal actual class TestServer {
 
     actual fun close() {
         if (locked { isClosed.also { isClosed = true } }) return
-        // Wakes `accept`, which then fails.
+        // A connection of its own wakes `accept`. The socket is closed only after the thread is done with it: closed
+        // earlier, its number could go to the next server, whose connections this thread would then take.
+        val waker = socket(AF_INET, SOCK_STREAM, 0)
+        memScoped {
+            val address = alloc<sockaddr_in>()
+            address.sin_family = AF_INET.convert()
+            address.sin_addr.s_addr = LOOPBACK
+            address.sin_port = (((port and 0xFF) shl 8) or (port shr 8)).convert()
+            connect(waker, address.ptr.reinterpret(), sizeOf<sockaddr_in>().convert())
+        }
+        serving.result
+        platform.posix.close(waker)
         platform.posix.close(listener)
+        worker.requestTermination()
     }
 
     private fun serve() {
         while (true) {
             val connection = accept(listener, null, null)
             if (connection < 0) return
+            if (locked { isClosed }) {
+                platform.posix.close(connection)
+                return
+            }
             val request = read(connection)
             if (request != null) {
                 val answer =

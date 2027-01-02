@@ -5,6 +5,7 @@ package io.github.onnerb.i18next.http
 
 import io.github.onnerb.i18next.Backend
 import io.github.onnerb.i18next.BackendException
+import io.github.onnerb.i18next.BackendNotFoundException
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -16,6 +17,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonElement
+import platform.Foundation.HTTPMethod
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSHTTPURLResponse
@@ -25,7 +27,6 @@ import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLCache
 import platform.Foundation.NSURLRequest
-import platform.Foundation.NSURLRequestReturnCacheDataDontLoad
 import platform.Foundation.NSURLRequestUseProtocolCachePolicy
 import platform.Foundation.NSURLResponse
 import platform.Foundation.NSURLSession
@@ -46,6 +47,8 @@ import platform.darwin.NSObject
 import platform.posix.memcpy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.createCleaner
 
 private const val MEMORY_CACHE_BYTES = 5L * 1024 * 1024
 
@@ -55,7 +58,8 @@ private const val DISK_CACHE_BYTES = 50L * 1024 * 1024
 /**
  * Loads bundles over HTTP with `URLSession`. It behaves as [httpBackend] describes.
  *
- * Make one and keep it: its session lives as long as the process.
+ * Make one and keep it: its session, which shares no cookies or credentials with the rest of the app, is closed only
+ * when the backend is collected.
  *
  * @param baseUrl an `http` or `https` URL, with an optional path and no query. An app needs an App Transport Security
  * exception for `http`.
@@ -63,12 +67,13 @@ private const val DISK_CACHE_BYTES = 50L * 1024 * 1024
  * escaped so that they stay where they are put.
  * @param addPath where missing keys are posted, written as [loadPath]. Null turns sending off.
  * @param headers sent with every request. A redirect to another origin (scheme, host or port) doesn't get them, since
- * any of them may hold a credential.
+ * any of them may hold a credential. Values are printable ASCII; anything else, such as a line break, is refused with
+ * an [IllegalArgumentException].
  * @param cacheDirectory where responses are kept. Null keeps none.
  * @param timeoutMillis the longest one request may take from start to end.
  * @param maximumResponseBytes the largest bundle accepted, after decompression.
  */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 public class HttpBackend(
     private val baseUrl: String,
     private val loadPath: String = "locales/{{lng}}/{{ns}}.json",
@@ -79,7 +84,8 @@ public class HttpBackend(
     private val maximumResponseBytes: Long = DEFAULT_MAXIMUM_BYTES,
 ) : Backend {
     private val headers: Map<String, String> = headers.toMap()
-    private val isCaching = cacheDirectory != null
+    private val copies = cacheDirectory?.let(::LastGoodCopies)
+    private val cache: NSURLCache?
     private val delegate: Delegate
     private val session: NSURLSession
 
@@ -89,10 +95,15 @@ public class HttpBackend(
         require(isHttp && '?' !in baseUrl && '#' !in baseUrl) { "Not an http or https URL without a query" }
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         require(maximumResponseBytes > 0) { "maximumResponseBytes must be positive" }
+        requireValidHeaders(this.headers)
 
         val configuration = NSURLSessionConfiguration.defaultSessionConfiguration
         configuration.timeoutIntervalForResource = timeoutMillis / 1000.0
-        configuration.URLCache =
+        // The shared ones would send the app's cookies and logins, and keep those the server sets.
+        configuration.HTTPCookieStorage = null
+        configuration.HTTPShouldSetCookies = false
+        configuration.URLCredentialStorage = null
+        cache =
             cacheDirectory?.let {
                 NSURLCache(
                     memoryCapacity = MEMORY_CACHE_BYTES.convert(),
@@ -100,6 +111,7 @@ public class HttpBackend(
                     directoryURL = NSURL.fileURLWithPath(it, isDirectory = true),
                 )
             }
+        configuration.URLCache = cache
         delegate = Delegate(checkNotNull(base), this.headers, maximumResponseBytes)
         session = NSURLSession.sessionWithConfiguration(configuration, delegate, null)
     }
@@ -110,10 +122,37 @@ public class HttpBackend(
         namespace: String,
     ): JsonElement {
         val url = url(loadPath, language, namespace)
+        val key = url.absoluteString.orEmpty()
+        val request = request(url)
         return try {
-            bundle(execute(request(url)), language, namespace)
+            val response = execute(request)
+            checkBundleStatus(response.status, language, namespace)
+            val text = response.body.decodeToString()
+            val bundle = parseBundle(text)
+            copies?.let { if (response.isStorable) it.keep(key, text) else it.drop(key) }
+            bundle
         } catch (error: HttpTransientException) {
-            cached(url, language, namespace) ?: throw error
+            copy(key) ?: throw error
+        } catch (error: BackendNotFoundException) {
+            copies?.drop(key)
+            throw error
+        } catch (error: HttpInvalidResponseException) {
+            // Or it would be read again from the HTTP cache for as long as it is fresh.
+            cache?.removeCachedResponseForRequest(request)
+            throw error
+        }
+    }
+
+    // The session lets go of its delegate, and of the headers it holds, only once it is invalidated.
+    @Suppress("unused")
+    private val cleaner = createCleaner(session) { it.finishTasksAndInvalidate() }
+
+    private fun copy(url: String): JsonElement? {
+        val text = copies?.read(url) ?: return null
+        return try {
+            parseBundle(text)
+        } catch (_: HttpInvalidResponseException) {
+            null
         }
     }
 
@@ -169,44 +208,19 @@ public class HttpBackend(
         }
     }
 
-    private fun request(
-        url: NSURL,
-        cachePolicy: ULong = NSURLRequestUseProtocolCachePolicy,
-    ): NSMutableURLRequest {
-        val request = NSMutableURLRequest(url, cachePolicy, timeoutMillis / 1000.0)
+    private fun request(url: NSURL): NSMutableURLRequest {
+        val request = NSMutableURLRequest(url, NSURLRequestUseProtocolCachePolicy, timeoutMillis / 1000.0)
         request.setValue("application/json", forHTTPHeaderField = "Accept")
         headers.forEach { (name, value) -> request.setValue(value, forHTTPHeaderField = name) }
         return request
-    }
-
-    private fun bundle(
-        response: Answer,
-        language: String,
-        namespace: String,
-    ): JsonElement {
-        checkBundleStatus(response.status, language, namespace)
-        return parseBundle(response.body.decodeToString())
-    }
-
-    // The copy in the cache, however stale, or null when there is none.
-    private suspend fun cached(
-        url: NSURL,
-        language: String,
-        namespace: String,
-    ): JsonElement? {
-        if (!isCaching) return null
-        return try {
-            bundle(execute(request(url, NSURLRequestReturnCacheDataDontLoad)), language, namespace)
-        } catch (_: BackendException) {
-            null
-        }
     }
 
     /** Runs [request]. Cancelling the coroutine cancels it. */
     private suspend fun execute(request: NSURLRequest): Answer =
         suspendCancellableCoroutine { continuation ->
             val task = session.dataTaskWithRequest(request)
-            delegate.expect(task) { result ->
+            // Only a bundle is read: the body of an error or of a POST doesn't count against the limit.
+            delegate.expect(task, keepsBody = request.HTTPMethod != "POST") { result ->
                 result.fold(continuation::resume, continuation::resumeWithException)
             }
             continuation.invokeOnCancellation { task.cancel() }
@@ -216,15 +230,18 @@ public class HttpBackend(
     private class Answer(
         val status: Int,
         val body: ByteArray,
+        val isStorable: Boolean,
     )
 
     private class Exchange(
+        var keepsBody: Boolean,
         val done: (Result<Answer>) -> Unit,
     ) {
         var status: Int? = null
         val chunks = mutableListOf<ByteArray>()
         var size = 0L
         var isTooLarge = false
+        var isStorable = true
     }
 
     // The session calls it on a queue of its own, one call at a time.
@@ -239,9 +256,10 @@ public class HttpBackend(
 
         fun expect(
             task: NSURLSessionTask,
+            keepsBody: Boolean,
             done: (Result<Answer>) -> Unit,
         ) {
-            locked { exchanges[task.taskIdentifier] = Exchange(done) }
+            locked { exchanges[task.taskIdentifier] = Exchange(keepsBody, done) }
         }
 
         override fun URLSession(
@@ -251,8 +269,11 @@ public class HttpBackend(
             completionHandler: (NSURLSessionResponseDisposition) -> Unit,
         ) {
             val exchange = locked { exchanges[dataTask.taskIdentifier] }
-            exchange?.status = (didReceiveResponse as? NSHTTPURLResponse)?.statusCode?.toInt()
-            if (exchange != null && didReceiveResponse.expectedContentLength > maximumResponseBytes) {
+            val response = didReceiveResponse as? NSHTTPURLResponse
+            exchange?.status = response?.statusCode?.toInt()
+            exchange?.isStorable = !forbidsStoring(response?.valueForHTTPHeaderField("Cache-Control"))
+            if (exchange != null && exchange.status !in 200..299) exchange.keepsBody = false
+            if (exchange?.keepsBody == true && didReceiveResponse.expectedContentLength > maximumResponseBytes) {
                 exchange.isTooLarge = true
                 completionHandler(NSURLSessionResponseCancel)
             } else {
@@ -266,6 +287,7 @@ public class HttpBackend(
             didReceiveData: NSData,
         ) {
             val exchange = locked { exchanges[dataTask.taskIdentifier] } ?: return
+            if (!exchange.keepsBody) return
             exchange.size += didReceiveData.length.toLong()
             if (exchange.size > maximumResponseBytes) {
                 exchange.isTooLarge = true
@@ -311,7 +333,7 @@ public class HttpBackend(
                     }
 
                     else -> {
-                        Result.success(Answer(status, join(exchange)))
+                        Result.success(Answer(status, join(exchange), exchange.isStorable))
                     }
                 }
             exchange.done(result)
@@ -345,7 +367,7 @@ public class HttpBackend(
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun NSData.toByteArray(): ByteArray {
+internal fun NSData.toByteArray(): ByteArray {
     val size = length.toInt()
     val result = ByteArray(size)
     if (size > 0) result.usePinned { memcpy(it.addressOf(0), bytes, length) }
@@ -353,7 +375,7 @@ private fun NSData.toByteArray(): ByteArray {
 }
 
 @OptIn(BetaInteropApi::class)
-private fun String.toData(): NSData =
+internal fun String.toData(): NSData =
     checkNotNull(NSString.create(string = this).dataUsingEncoding(NSUTF8StringEncoding))
 
 /** An [HttpBackend] with `URLSession`. */

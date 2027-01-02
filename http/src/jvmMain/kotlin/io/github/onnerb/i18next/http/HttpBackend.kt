@@ -5,11 +5,14 @@ package io.github.onnerb.i18next.http
 
 import io.github.onnerb.i18next.Backend
 import io.github.onnerb.i18next.BackendException
+import io.github.onnerb.i18next.BackendNotFoundException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Cache
 import okhttp3.CacheControl
@@ -31,6 +34,9 @@ import kotlin.coroutines.resumeWithException
 
 private const val DEFAULT_CACHE_BYTES = 10L * 1024 * 1024
 
+// Told apart from a client of the caller's, whose own timeouts are kept.
+private val DEFAULT_CLIENT = OkHttpClient()
+
 /**
  * Loads bundles over HTTP with OkHttp.
  *
@@ -42,9 +48,10 @@ private const val DEFAULT_CACHE_BYTES = 10L * 1024 * 1024
  * A 2xx response is read as JSON; 404 and 410 are [io.github.onnerb.i18next.BackendNotFoundException]; 408, 425, 429, 5xx and network errors are
  * [HttpTransientException], which the instance tries again; anything else is final.
  *
- * With a [cacheDirectory], responses are kept as their `Cache-Control` and `ETag` headers allow. When the server can't
- * be reached, or answers with a transient status, the last copy kept is used instead, however old it is. One backend
- * per directory.
+ * With a [cacheDirectory], responses are kept as their `Cache-Control` and `ETag` headers allow. The last bundle that
+ * could be read is also kept, and is used when the server can't be reached or answers with a transient status, however
+ * old it is and even if `Cache-Control` asks to revalidate it; only `no-store` keeps it from being written. One backend
+ * per directory, and one per user when the answers differ between users: a copy is found by its URL alone.
  *
  * With `saveMissing`, keys `t` could not find are posted to [addPath].
  *
@@ -53,11 +60,13 @@ private const val DEFAULT_CACHE_BYTES = 10L * 1024 * 1024
  * escaped so that they stay where they are put.
  * @param addPath where missing keys are posted, written as [loadPath]. Null turns sending off.
  * @param headers sent with every request. A redirect to another origin (scheme, host or port) doesn't get them, since
- * any of them may hold a credential.
+ * any of them may hold a credential. Values are printable ASCII; anything else, such as a line break, is refused with
+ * an [IllegalArgumentException].
  * @param client the client to build on, with its interceptors and connection pool. Its cache and timeouts are kept
  * unless the parameters here replace them.
  * @param cacheDirectory where responses are kept. Null keeps none, unless [client] has a cache of its own.
- * @param timeoutMillis the longest one request may take from start to end.
+ * @param timeoutMillis the longest one request may take from start to end. Without a [client], it is also the limit
+ * to connect and for each read and write.
  * @param maximumResponseBytes the largest bundle accepted, after decompression.
  */
 public class HttpBackend(
@@ -65,7 +74,7 @@ public class HttpBackend(
     private val loadPath: String = "locales/{{lng}}/{{ns}}.json",
     private val addPath: String? = "locales/add/{{lng}}/{{ns}}",
     headers: Map<String, String> = emptyMap(),
-    client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = DEFAULT_CLIENT,
     cacheDirectory: File? = null,
     timeoutMillis: Long = 30_000,
     private val maximumResponseBytes: Long = DEFAULT_MAXIMUM_BYTES,
@@ -76,16 +85,26 @@ public class HttpBackend(
         }
 
     private val client: OkHttpClient
+    private val headers: Map<String, String> = headers.toMap()
+    private val copies = cacheDirectory?.let { LastGoodCopies(it.path) }
 
     init {
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         require(maximumResponseBytes > 0) { "maximumResponseBytes must be positive" }
 
+        requireValidHeaders(this.headers)
+
         val builder = client.newBuilder().callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        if (client === DEFAULT_CLIENT) {
+            // Its ten seconds for each step would cut a longer timeout short.
+            builder.connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            builder.readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            builder.writeTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        }
         if (cacheDirectory != null) builder.cache(Cache(cacheDirectory, DEFAULT_CACHE_BYTES))
-        // A network interceptor sees every hop of a redirect, and only the requests to the origin get the headers.
-        val kept = headers.toMap()
-        if (kept.isNotEmpty()) builder.addNetworkInterceptor(headersForOrigin(kept))
+        // The headers are on the request, where the cache sees them for `Vary`. A network interceptor sees every hop of
+        // a redirect, and takes them off a request to another origin.
+        if (this.headers.isNotEmpty()) builder.addNetworkInterceptor(headersForOrigin(this.headers.keys))
         this.client = builder.build()
     }
 
@@ -94,16 +113,48 @@ public class HttpBackend(
         language: String,
         namespace: String,
     ): JsonElement {
-        val request =
-            Request
-                .Builder()
-                .url(url(loadPath, language, namespace))
-                .header("Accept", "application/json")
-                .build()
+        val request = request(url(loadPath, language, namespace)).header("Accept", "application/json").build()
+        val url = request.url.toString()
         return try {
-            execute(request) { bundle(it, language, namespace) }
+            val loaded = execute(request) { bundle(it, language, namespace) }
+            copies?.let { if (loaded.isStorable) it.keep(url, loaded.text) else it.drop(url) }
+            loaded.bundle
         } catch (error: HttpTransientException) {
-            cached(request, language, namespace) ?: throw error
+            copy(url) ?: cached(request, language, namespace) ?: throw error
+        } catch (error: BackendNotFoundException) {
+            copies?.drop(url)
+            throw error
+        } catch (error: HttpInvalidResponseException) {
+            // Or it would be read again from the HTTP cache for as long as it is fresh.
+            forget(url)
+            throw error
+        }
+    }
+
+    private fun request(url: HttpUrl): Request.Builder {
+        val builder = Request.Builder().url(url)
+        headers.forEach { (name, value) -> builder.header(name, value) }
+        return builder
+    }
+
+    private suspend fun copy(url: String): JsonElement? {
+        val copies = copies ?: return null
+        val text = withContext(Dispatchers.IO) { copies.read(url) } ?: return null
+        return try {
+            parseBundle(text)
+        } catch (_: HttpInvalidResponseException) {
+            null
+        }
+    }
+
+    private fun forget(url: String) {
+        try {
+            val urls = client.cache?.urls() ?: return
+            while (urls.hasNext()) {
+                if (urls.next() == url) urls.remove()
+            }
+        } catch (_: IOException) {
+            // It expires by itself.
         }
     }
 
@@ -124,9 +175,7 @@ public class HttpBackend(
         val requests =
             languages.map {
                 val body = payload.toRequestBody("application/json".toMediaType())
-                Request
-                    .Builder()
-                    .url(url(path, it, namespace))
+                request(url(path, it, namespace))
                     .post(body)
                     .build()
             }
@@ -169,40 +218,49 @@ public class HttpBackend(
         return url.build()
     }
 
-    private fun headersForOrigin(headers: Map<String, String>): Interceptor =
+    private fun headersForOrigin(names: Set<String>): Interceptor =
         Interceptor { chain ->
             val request = chain.request()
             val url = request.url
-            if (url.scheme != base.scheme || url.host != base.host || url.port != base.port) {
+            if (url.scheme == base.scheme && url.host == base.host && url.port == base.port) {
                 return@Interceptor chain.proceed(request)
             }
             val builder = request.newBuilder()
-            headers.forEach { (name, value) -> builder.header(name, value) }
+            names.forEach(builder::removeHeader)
             chain.proceed(builder.build())
         }
+
+    private class Loaded(
+        val bundle: JsonElement,
+        val text: String,
+        val isStorable: Boolean,
+    )
 
     private fun bundle(
         response: Response,
         language: String,
         namespace: String,
-    ): JsonElement {
+    ): Loaded {
         checkBundleStatus(response.code, language, namespace)
 
         val body = response.body
         if (body.contentLength() > maximumResponseBytes) throw HttpResponseTooLargeException(maximumResponseBytes)
         val source = body.source()
         // Asks for one byte more than the limit, so that an answer that never ends is not read whole.
-        if (source.request(maximumResponseBytes + 1)) throw HttpResponseTooLargeException(maximumResponseBytes)
-        return parseBundle(source.readUtf8())
+        if (source.request(minOf(maximumResponseBytes, Long.MAX_VALUE - 1) + 1)) {
+            throw HttpResponseTooLargeException(maximumResponseBytes)
+        }
+        val text = source.readUtf8()
+        return Loaded(parseBundle(text), text, !forbidsStoring(response.header("Cache-Control")))
     }
 
-    // The copy in the cache, however stale, or null when there is none.
+    // Without a directory, the cache of the caller's client may still have a copy.
     private suspend fun cached(
         request: Request,
         language: String,
         namespace: String,
     ): JsonElement? {
-        if (client.cache == null) return null
+        if (copies != null || client.cache == null) return null
         val stale =
             CacheControl
                 .Builder()
@@ -210,7 +268,7 @@ public class HttpBackend(
                 .maxStale(Int.MAX_VALUE, TimeUnit.SECONDS)
                 .build()
         return try {
-            execute(request.newBuilder().cacheControl(stale).build()) { bundle(it, language, namespace) }
+            execute(request.newBuilder().cacheControl(stale).build()) { bundle(it, language, namespace).bundle }
         } catch (_: IOException) {
             null
         } catch (_: BackendException) {

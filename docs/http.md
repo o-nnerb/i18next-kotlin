@@ -62,15 +62,17 @@ val backend = HttpBackend(baseUrl, client = client, cacheDirectory = cacheDirect
 
 ## Cache
 
-With a `cacheDirectory`, responses are kept as their `Cache-Control` and `ETag` headers allow. When the server can't be
-reached, or answers with a transient status, the last copy is used, however old it is. Use one backend per directory.
+With a `cacheDirectory`, responses are kept as their `Cache-Control` and `ETag` headers allow. The last bundle that
+could be read is also kept, and is used when the server can't be reached or answers with a transient status, however
+old it is and even if `Cache-Control` asks to revalidate it. Only `no-store` keeps it from being written. A copy is
+found by its URL alone, so use one directory per backend, and one per user when the answers differ between users.
 
 ```kotlin
 backend = httpBackend(baseUrl, cacheDirectory = cachePath)
 ```
 
-On Android, a directory inside `context.cacheDir` is a good place. On iOS and macOS, a response over about 2.5 MiB is
-not kept.
+On Android, a directory inside `context.cacheDir` is a good place. On iOS and macOS, a response over about 2.5 MiB is not
+kept by the HTTP cache, so it is asked for every time; the copy for when the server fails is kept all the same.
 
 ## Status codes
 
