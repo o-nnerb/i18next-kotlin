@@ -28,10 +28,10 @@ internal actual fun <T : Any> weakly(value: T): () -> T? {
 internal actual fun systemLanguageTags(): List<String> =
     listOf(Locale.getDefault().toLanguageTag()).filter { it != "und" }
 
-internal actual suspend fun readTextFile(path: String): String? =
+internal actual suspend fun readFile(path: String): ByteArray? =
     withContext(Dispatchers.IO) {
         try {
-            File(path).readText()
+            File(path).readBytes()
         } catch (_: IOException) {
             null
         }

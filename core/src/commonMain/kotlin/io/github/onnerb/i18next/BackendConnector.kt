@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -84,6 +85,7 @@ internal class BackendConnector(
     private val created = HashSet<Creation>()
 
     /** Every caller that asked for a bundle is told how it went, also when another caller's read served it. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun load(
         languages: List<String>,
         namespaces: List<String>,
@@ -91,14 +93,28 @@ internal class BackendConnector(
         onEvent: (I18nextEvent) -> Unit,
     ): LoadReport {
         val keys = languages.flatMap { language -> namespaces.map { ResourceKey(language, it) } }.distinct()
+        val reads = mutableListOf<Deferred<Outcome>>()
         val outcomes =
-            coroutineScope {
-                // Undispatched, so that every read is asked for even if the caller is cancelled right away.
-                keys
-                    .map { async(start = CoroutineStart.UNDISPATCHED) { ensureLoaded(it, force, onEvent) } }
-                    .awaitAll()
+            try {
+                coroutineScope {
+                    // Undispatched, so that every read is asked for even if the caller is cancelled right away.
+                    keys.mapTo(reads) {
+                        async(start = CoroutineStart.UNDISPATCHED) { ensureLoaded(it, force, onEvent) }
+                    }
+                    reads.awaitAll()
+                }
+            } catch (cancellation: CancellationException) {
+                // What was already read is in the store: it is still reported.
+                report(reads.filter { it.isCompleted && !it.isCancelled }.map { it.getCompleted() }, onEvent)
+                throw cancellation
             }
+        return report(outcomes, onEvent)
+    }
 
+    private fun report(
+        outcomes: List<Outcome>,
+        onEvent: (I18nextEvent) -> Unit,
+    ): LoadReport {
         val loaded = outcomes.filterIsInstance<Outcome.Loaded>().map { it.key }.sortedBy { it.toString() }
         val newFailures = outcomes.filterIsInstance<Outcome.Failed>().map { it.failure }
         val oldFailures = outcomes.filterIsInstance<Outcome.StillFailed>().map { it.failure }
