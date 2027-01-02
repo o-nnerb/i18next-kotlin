@@ -16,12 +16,10 @@ From Maven Central:
 ```kotlin
 dependencies {
     implementation("io.github.o-nnerb:i18next-core:0.1.0")
-    // Optional: number, currency, datetime, relativetime and list formatters. Not in 0.1.0: from the next version.
-    // implementation("io.github.o-nnerb:i18next-formatters:<next version>")
-    // Optional: translations over HTTP. For iOS and macOS, from the version after 0.1.0.
+    // Optional: number, currency, datetime, relativetime and list formatters. Not in a release yet.
+    // Optional: translations over HTTP. 0.1.0 is for the JVM and Android only.
     implementation("io.github.o-nnerb:i18next-http:0.1.0")
-    // Optional: ICU MessageFormat. Not in 0.1.0: it comes with the next version.
-    // implementation("io.github.o-nnerb:i18next-icu:<version>")
+    // Optional: ICU MessageFormat. Not in a release yet.
 }
 ```
 
@@ -148,6 +146,19 @@ style or skeleton.
 
 The `formatters` module has such a pair, and covers what its own table above says:
 `IcuMessageFormat(formats = BuiltInFormats.all)`. It needs that module as a dependency of your own.
+
+## Guides
+
+- [Getting started](docs/getting-started.md)
+- [Coming from i18next](docs/coming-from-i18next.md)
+- [Keys and lookup](docs/keys-and-lookup.md)
+- [Interpolation](docs/interpolation.md)
+- [Plurals](docs/plurals.md)
+- [Languages](docs/languages.md)
+- [Loading resources](docs/loading-resources.md)
+- [HTTP backend](docs/http.md)
+- [Seeding and cloning instances](docs/instances.md)
+- [Events and missing keys](docs/events-and-missing-keys.md)
 
 ## Scope of the first version
 
