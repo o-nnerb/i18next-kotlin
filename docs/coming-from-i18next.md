@@ -27,6 +27,7 @@ Translation files in the i18next JSON format (v4) work unchanged: plural and con
 | `use(postProcessor)` | `addPostProcessor`, or the `postProcessors` option |
 | `use(backend)` | the `backend` option |
 | `use(languageDetector)` | the `languageDetector` option |
+| `use(ICU)` (`i18next-icu`) | `messageFormat = IcuMessageFormat()` |
 
 Options that go inline in `t` are `count`, `context`, `ordinal`, `defaultValue`, `lng` and `ns`; every other name is a
 variable. The rest of the options of a call are properties of `TranslationOptions`:
@@ -52,8 +53,9 @@ translation but picks no plural.
 
 ## Formatters and ICU
 
-ICU MessageFormat is not ported. The formatters that come with i18next are, in the `formatters` module, which is not
-in a release yet: see [built-in formats](interpolation.md#built-in-formats).
+The formatters that come with i18next are in the `formatters` module: see
+[built-in formats](interpolation.md#built-in-formats). ICU MessageFormat, as `i18next-icu`, is in the `icu` module: see
+[ICU MessageFormat](../README.md#icu-messageformat). Neither module is in a release yet.
 
 ## Conformance
 

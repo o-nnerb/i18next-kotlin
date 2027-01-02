@@ -19,6 +19,7 @@ dependencies {
     // Optional: number, currency, datetime, relativetime and list formatters. Not in a release yet.
     // Optional: translations over HTTP. 0.1.0 is for the JVM and Android only.
     implementation("io.github.o-nnerb:i18next-http:0.1.0")
+    // Optional: ICU MessageFormat. Not in a release yet.
 }
 ```
 
@@ -107,6 +108,45 @@ On the JVM and Android, a formatter of your own registered with the same name fi
 
 `i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
 
+## ICU MessageFormat
+
+With the `icu` module, translations are ICU messages instead of `{{value}}` templates, as with `i18next-icu`:
+
+```kotlin
+val i18n =
+    I18next {
+        lng = "en"
+        messageFormat = IcuMessageFormat()
+        resources =
+            mapOf("en" to mapOf("translation" to ResourceJson.parse(
+                """{"files":"{count, plural, =0 {No files} one {# file} other {# files}}"}""",
+            )))
+    }
+
+i18n.t("files", "count" to 1500) // "1,500 files"
+```
+
+Arguments are `{name}`, `{name, number}`, `{name, date}`, `{name, time}`, `plural`, `selectordinal` and `select`. A
+message chooses its plural and context forms itself, so keys have no suffixes, and `$t(…)` and `returnObjects` don't
+apply. Post-processors still run. Any other syntax can be plugged in by implementing `MessageFormat`, in `core`.
+
+Numbers and dates are formatted by the platform (`java.text` and `java.time`, or Foundation), which covers less than
+`Intl`:
+
+| | JVM and Android | iOS and macOS |
+| --- | --- | --- |
+| Decimal, percent and currency, with digits, grouping, sign and rounding | yes | yes |
+| Units, compact, scientific and engineering notation, currency names | no | no |
+| `short`, `medium`, `long`, `full` dates and times | yes | yes |
+| Any date skeleton | only those with the fields of a style, a single field, or the time | yes |
+
+A message that asks for what isn't available is shown as written, or goes to the `errorHandler`. Formatters of your own
+can be given in `IcuMessageFormat(formats = …)`, as `number` and `datetime`: they receive the `Intl` options of the
+style or skeleton.
+
+The `formatters` module has such a pair, and covers what its own table above says:
+`IcuMessageFormat(formats = BuiltInFormats.all)`. It needs that module as a dependency of your own.
+
 ## Guides
 
 - [Getting started](docs/getting-started.md)
@@ -125,8 +165,7 @@ On the JVM and Android, a formatter of your own registered with the same name fi
 - Core: `t()`, plurals and interpolation.
 - HTTP backend.
 - Built-in formatters.
-
-ICU comes later.
+- ICU MessageFormat.
 
 ## Modules
 
@@ -135,6 +174,7 @@ ICU comes later.
 | `core` | `io.github.onnerb.i18next` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 | `formatters` | `io.github.onnerb.i18next.formatters` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 | `http` | `io.github.onnerb.i18next.http` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
+| `icu` | `io.github.onnerb.i18next.icu` | JVM (and Android), `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 
 Gradle picks the right artifact of each target. Maven users depend on the `-jvm` artifacts.
 
@@ -204,11 +244,13 @@ git tag -s 0.1.0 -m 0.1.0
 git push origin 0.1.0
 ```
 
-The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core`, `i18next-formatters` and `i18next-http` to the Central Portal. Nothing is
+The `CI` workflow runs all its checks, then builds, signs and uploads `i18next-core`, `i18next-formatters`, `i18next-http` and
+`i18next-icu` to the Central Portal. Nothing is
 public until the deployment is published by hand at <https://central.sonatype.com/publishing/deployments>. A version
 published on Maven Central can't be changed or removed.
 
 ## Third-party data
 
-The plural rules, BCP 47 aliases, relative times and list patterns come from the Unicode CLDR ([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance
-scenarios come from the i18next test suite (MIT).
+The plural rules, BCP 47 aliases, relative times and list patterns come from the Unicode CLDR
+([Unicode-3.0](https://www.unicode.org/license.txt)). The conformance scenarios come from the i18next and i18next-icu test
+suites (MIT).

@@ -2,6 +2,9 @@
 
 Put values into a translation, nest one translation in another, and transform the result.
 
+To write translations as ICU MessageFormat instead, which replaces everything on this page but post-processing, see
+[ICU MessageFormat](../README.md#icu-messageformat).
+
 The examples use these resources:
 
 ```json
