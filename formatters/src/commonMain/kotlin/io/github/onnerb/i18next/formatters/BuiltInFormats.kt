@@ -18,9 +18,8 @@ import io.github.onnerb.i18next.I18next
  * A formatter that can't do what it is asked, because the value or an option is invalid or the platform has no way
  * to do it, leaves the value as it was. Numbers and dates come from each system's locale data, so they can differ a
  * little between platforms and versions (spaces, symbols, punctuation); so can the number inside a relative time.
- *
- * With `currencyDisplay: name` the name takes the plural form Foundation gives the amount written with the decimals
- * of its currency: in English, one euro with `maximumFractionDigits: 0` reads "1 euros".
+ * The JVM and Android write every date in the Gregorian calendar, which Foundation doesn't for locales such as
+ * `th-TH`, and on JDK 19 and newer some sets of fields (`dayPeriod`, `fractionalSecondDigits`) have no pattern.
  *
  * | | JVM and Android | iOS and macOS |
  * | --- | --- | --- |

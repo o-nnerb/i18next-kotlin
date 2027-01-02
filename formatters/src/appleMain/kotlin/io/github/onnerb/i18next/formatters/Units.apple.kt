@@ -40,7 +40,9 @@ internal fun measured(
             "narrow" -> NSFormattingUnitStyleShort
             else -> NSFormattingUnitStyleMedium
         }
-    return formatter.stringFromMeasurement(NSMeasurement(doubleValue = value, unit = unit))
+    val text = formatter.stringFromMeasurement(NSMeasurement(doubleValue = value, unit = unit))
+    // A number too large for its unit comes out empty.
+    return text.ifEmpty { fail("can't measure $value") }
 }
 
 /** The units of `Intl.NumberFormat` that Foundation has too. */

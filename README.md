@@ -104,6 +104,11 @@ What can't be done leaves the value as it was:
 | `datetime` with fields (`month: long`, `hour: numeric`, …) | Android, or JDK 19 and newer | yes |
 | `relativetime`, `list` | yes | yes |
 
+On JDK 19 and newer some sets of fields have no pattern (`dayPeriod`, `fractionalSecondDigits`, a weekday with only a
+year, `timeZoneName: longOffset`) and keep the value. The JVM and Android write every date in the Gregorian calendar,
+also in locales where Foundation uses another, such as `th-TH`, `fa-IR` or `ar-SA`, and the two group digits
+differently in a few locales (`hi-IN`, `es`, `pl`).
+
 On the JVM and Android, a formatter of your own registered with the same name fills a gap.
 
 `i18n.events` is a `SharedFlow` of what happens: loading, language changes, missing keys.
